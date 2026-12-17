@@ -83,6 +83,9 @@ async function call(cookie,body,status=200){
  global.fetch=async(url,opts)=>{
    assert.equal(url,'https://api.anthropic.com/v1/messages')
    assert.equal(JSON.parse(opts.body).model,'claude-fable-5-2')
+   const prompt=JSON.parse(opts.body).system
+   assert(prompt.includes('한 문장에 한 가지 생각'))
+   assert(prompt.includes(requests===0?'개인에게 답합니다':'대표에게 팀의 다음 업무'))
    requests++
    return Response.json({stop_reason:'end_turn',content:[{type:'thinking'},{type:'text',text:JSON.stringify({pattern:'선택',evidence:'실제 사례',risk:'위험',ask:'질문',check:'확인'})}]})
  }

@@ -110,11 +110,13 @@ function panel(r,team=false){
 function report(id,record){
  const team=id==='team'
  if(!state.admin&&!record)return ''
- const title=team?'팀이 다음 업무에서 바꿔볼 일':'세 대화에서 드러난 내 판단'
+ const title=record?esc(record.answer.pattern):team?'우리 팀은 AI에 어디까지 맡길까?':'세 대화 함께 읽기'
  return '<section class="report"><small>CLAUDE　 /　 FABLE 5.2</small><h2>'+title+'</h2>'+
- (record?'<small>'+new Date(record.at).toLocaleDateString('ko-KR')+' · '+record.count+'명 · '+record.count*3+'건</small>'+showAnalysis(record.answer):'<p>'+(team?'검토가 끝난 구성원의 업무를 비교해 팀이 함께 시험할 방법을 찾습니다.':'세 업무를 비교해 어떤 선택을 다시 검토할지 짚습니다. 결과는 본인과 슈퍼바이저에게 보입니다.')+'</p><button class="link" id="previewClaude">전송할 내용 확인　↗</button>')+'</section>'
+ (record?'<small>'+new Date(record.at).toLocaleDateString('ko-KR')+' · '+record.count+'명 · '+record.count*3+'건</small>'+showAnalysis(record.answer,team,true)+(record.previous?(state.admin?'<button class="link" id="previewClaude">새 기준으로 다시 분석하기 ↗</button>':'<small>이전 기준으로 작성한 해석입니다.</small>'):''):'<p>'+(team?'검토가 끝난 구성원의 업무를 비교해 팀이 함께 시험할 방법을 찾습니다.':'세 업무를 비교해 어떤 선택을 다시 검토할지 짚습니다. 결과는 본인과 슈퍼바이저에게 보입니다.')+'</p><button class="link" id="previewClaude">전송할 내용 확인　↗</button>')+'</section>'
 }
 function wireClaude(id){
+ const saved=id==='team'?state.teamReport:state.rows[active]?.claude
+ if(saved)bind('copyClaude',()=>copy(saved.answer.ask))
  bind('previewClaude',async()=>{
  const current=state,button=$('previewClaude')
  button.disabled=true
@@ -154,9 +156,13 @@ function synthesisPrompt(r){
 업무 기록
 ${JSON.stringify(scenes,null,2)}`
 }
-const synthesisLabels={pattern:'세 대화에서 보인 판단',evidence:'그렇게 읽은 이유',risk:'놓치면 일이 커지는 지점',ask:'AI에 다시 맡길 일',check:'내가 확인할 일'}
-function showAnalysis(a){
- return '<div class="lesson">'+Object.entries(synthesisLabels).map(([k,title])=>'<h3>'+title+'</h3><p>'+esc(a[k])+'</p>').join('')+'</div>'
+const synthesisLabels={pattern:'내가 내린 결정',evidence:'다른 업무와 비교하면',risk:'무엇을 놓칠 수 있나',ask:'AI에 이렇게 물어보세요',check:'답을 받고 확인할 일'}
+function showAnalysis(a,team=false,featured=false){
+ const labels=team?{...synthesisLabels,evidence:'팀에서 실제로 한 일',check:'다음 회의에서 해볼 일'}:synthesisLabels
+ return '<div class="lesson">'+Object.entries(labels).filter(([k])=>!featured||k!=='pattern').map(([k,title])=>{
+ const content='<h3>'+title+'</h3><p>'+esc(a[k])+'</p>'
+ return featured&&k==='ask'?'<div class="request">'+content+'<button class="link" id="copyClaude">질문 복사　⧉</button></div>':content
+ }).join('')+'</div>'
 }
 function synthesis(r){
  return (r.analysis?'<h2>직원이 저장한 AI 해석</h2>'+showAnalysis(r.analysis):'')+
@@ -235,7 +241,7 @@ function coaching(c){
 }
 function details(r){
  const t=target(r),insight=reading(r),c=focusCase(r)
- return (state.admin?'<button class="back" id="home">← 팀으로</button>':'')+panel(r)+'<section class="interpret"><small>'+esc(r.name)+'　 ·　 '+(r.status==='확정'?'검토 완료':'검토 중 · 잠정 등급')+'</small><h1>'+esc(insight.title)+'</h1><p>'+esc(insight.text)+'</p></section>'+report(r.id,r.claude)+synthesis(r)+'<h2>업무별로 다시 해본다면</h2><div class="choices">'+r.cases.map((x,i)=>'<button data-lesson="'+i+'" aria-pressed="'+(c===x)+'">0'+(i+1)+'　'+esc(x.task)+'</button>').join('')+'</div><div id="lesson">'+coaching(c)+'</div><h2 id="stories">세 대화의 판단 근거</h2>'+r.cases.map(evidence).join('')+
+ return (state.admin?'<button class="back" id="home">← 팀으로</button>':'')+panel(r)+report(r.id,r.claude)+(r.claude?'<small>'+esc(r.name)+' · '+esc(r.status)+'</small>':'<section class="interpret"><small>'+esc(r.name)+'　 ·　 '+(r.status==='확정'?'검토 완료':'검토 중 · 잠정 등급')+'</small><h1>'+esc(insight.title)+'</h1><p>'+esc(insight.text)+'</p></section>')+synthesis(r)+'<details><summary>업무별 제안 보기</summary><div class="choices">'+r.cases.map((x,i)=>'<button data-lesson="'+i+'" aria-pressed="'+(c===x)+'">0'+(i+1)+'　'+esc(x.task)+'</button>').join('')+'</div><div id="lesson">'+coaching(c)+'</div></details><h2 id="stories">세 대화의 판단 근거</h2>'+r.cases.map(evidence).join('')+
 '<details class="marks"><summary>이번 세 건의 등급과 근거</summary><h2>'+r.g+'　'+r.total+' / 36</h2><p>이 세 장면에서 확인한 행동만 셌어요. 기록에 없는 일은 알 수 없어요.</p><p>'+esc(r.note)+'</p>'+(t?'<p>'+t.next+'등급 좌표 예시　'+t.a.join(' · ')+(t.need?'　두 업무에서 새 제안부터 적용과 배움까지 확인해야 해요.':'')+'</p>':'')+rules.map(([name,desc],i)=>'<details><summary><i>'+codes[i]+'</i>　'+name+'　'+r.hits[i]+' / 3</summary><p>'+desc+'</p>'+r.cases.map(c=>'<p>'+esc(c.task)+'　'+esc(c.evidence[codes[i]]||'기록 없음')+'</p>').join('')+'</details>').join('')+'</details>'+(state.admin?'<div class="tools"><h2>검토하기</h2><p>근거가 없거나 중복된 칸은 비워주세요. 수정 내용과 메모는 본인에게 보입니다.</p>'+r.cases.map((c,j)=>'<details><summary>'+esc(c.task)+' 수정</summary>'+Object.keys(fields).map(k=>'<label>'+fields[k]+'<textarea maxlength="160" class="smallinput" id="story'+j+k+'">'+esc(c.story[k])+'</textarea></label>').join('')+codes.map((k,i)=>'<label>'+rules[i][0]+'<textarea class="smallinput" id="ev'+j+k+'">'+esc(c.evidence[k])+'</textarea></label>').join('')+'</details>').join('')+'<textarea placeholder="확인한 내용이나 수정 이유" id="note">'+esc(r.note)+'</textarea><button id="review" class="cta">검토 완료</button></div>':'')
 }
 function team(){
