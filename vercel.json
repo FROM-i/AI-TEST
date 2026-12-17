@@ -23,5 +23,10 @@
       ]
     }
   ],
-  "buildCommand": "npm run build"
+  "buildCommand": "npm run build",
+  "functions": {
+    "api/team.js": {
+      "maxDuration": 200
+    }
+  }
 }

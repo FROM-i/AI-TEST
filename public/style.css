@@ -27,3 +27,7 @@ header,main{width:min(1240px,91%)}header{height:66px}main{padding-top:16px}.work
 .synthesis textarea{width:100%;min-height:150px;font-size:15px;line-height:1.6}
 .synthesis .cta{display:block;margin:18px 0}
 .synthesis .lesson{padding:0 0 18px}
+.report{margin:36px 0;padding:28px clamp(18px,4vw,52px);background:#fafffe;border-block:1px solid #abcac7;word-break:keep-all}
+.report small{color:#056a69;font-weight:650}
+.report h2{margin:10px 0}
+.report .lesson{padding:0;max-width:850px}

@@ -69,5 +69,38 @@ async function call(cookie,body,status=200){
    }
  }
  console.log("PASS",count,"simultaneous staff activations and logins;",2*count,"isolated sessions")
+ const cases=[1,2,3].map(slot=>({task:'업무 '+slot,slot,intent:2,outcome:0,follow:'',complete:true,evidence:{Y1:'기록이 충분한 업무 '+slot},story:{start:batch[0].name,offer:batch[0].email,decision:'결정',result:'결과',limit:'한계'}}))
+ const user=sessions[0].cookie
+ const id=(await call(user,{op:'submit',cases})).rows[0].id
+ await call(user,{op:'claudePreview',id},403)
+ const preview=await call(owner,{op:'claudePreview',id})
+ assert(!preview.input.includes(batch[0].email)&&!preview.input.includes(batch[0].name))
+ const ask={op:'claudeRun',id,hash:preview.hash}
+ delete process.env.ANTHROPIC_API_KEY
+ await call(owner,ask,503)
+ process.env.ANTHROPIC_API_KEY='mock'
+ let requests=0
+ global.fetch=async(url,opts)=>{
+   assert.equal(url,'https://api.anthropic.com/v1/messages')
+   assert.equal(JSON.parse(opts.body).model,'claude-fable-5-2')
+   requests++
+   return Response.json({stop_reason:'end_turn',content:[{type:'thinking'},{type:'text',text:JSON.stringify({pattern:'선택',evidence:'실제 사례',risk:'위험',ask:'질문',check:'확인'})}]})
+ }
+ await call(user,ask,403)
+ await call(owner,{...ask,hash:'stale'},409)
+ conflicts=1
+ await call(owner,ask)
+ await call(owner,ask)
+ assert.equal(requests,1)
+ assert.equal((await call(user,load)).rows[0].claude.answer.ask,'질문')
+ assert(!JSON.stringify(await call(sessions[1].cookie,load)).includes('실제 사례'))
+ await call(owner,{op:'review',id,cases,rev:0,note:'첫 검토'})
+ const team=await call(owner,{op:'claudePreview',id:'team'})
+ const output=await call(owner,{op:'claudeRun',id:'team',hash:team.hash})
+ assert.equal(output.teamReport.count,1)
+ assert.equal(requests,2)
+ assert(!(await call(user,load)).teamReport)
+ assert(!(await call(owner,{op:'review',id,cases,rev:1,note:'다시 검토'})).teamReport)
+ console.log('PASS mock Claude access, redaction, retries, caching and report invalidation')
  console.log('PASS login, identity, registration, cookies, revocation, mock private storage')
 })()
