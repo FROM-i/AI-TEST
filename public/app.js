@@ -128,7 +128,7 @@ function report(id,raw){
 }
 function showAnalysis(a,team,sessions){
  const labels={evidence:team?'우리 팀의 공통점과 차이':'세 대화를 함께 보면',risk:'이 방식이 아쉬워지는 순간',ask:'다음 대화에서 바꿀 한 가지',check:'무엇이 달라지면 성공일까요?'}
- const scenes=sessions?sessions.map((s,i)=>'<div class="observation"><b>0'+(i+1)+'</b><div>'+esc(s.move)+'<details><summary>행동별 근거</summary>'+behaviorKeys.map((k,j)=>'<p><b>'+axes[j]+'</b>　'+esc(s[k]||'기록만으로 판단하기 어려워요.')+'</p>').join('')+'</details></div></div>').join(''):''
+ const scenes=sessions?sessions.map((s,i)=>'<div class="observation"><b>0'+(i+1)+'</b><div>'+esc(s.move)+'<details><summary>행동별 근거</summary>'+axisKeys.map((k,j)=>'<p><b>'+axes[j]+'</b>　'+esc(s[k]||'기록만으로 판단하기 어려워요.')+'</p>').join('')+'</details></div></div>').join(''):''
  return '<div class="lesson">'+scenes+Object.entries(labels).map(([k,title])=>'<h3>'+title+'</h3><p>'+esc(a[k])+'</p>').join('')+'</div>'
 }
 function referencePage(){

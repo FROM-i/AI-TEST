@@ -40,3 +40,20 @@ for(const verdict of ['D','C','B','A','S','보류']){
  assert.deepEqual(resultFor(record),{g:verdict,a:['S','B','보류']})
 }
 console.log('PASS grade comes from verdict only, no grade before analysis')
+const vm=require('node:vm'),fs=require('node:fs')
+const bundled=['rules','space','prompt','app'].map(f=>fs.readFileSync('public/'+f+'.js','utf8')).join('\n').split("if(demo)mock('start')")[0]
+vm.runInNewContext(bundled+`
+const sample=fake('332233221210',0)
+const obs={frame:'조건',steer:'전환',learn:'판단'}
+const evaluation={verdict:'B',styles:{frame:'제약부터 설정',steer:'판단 검토',learn:'기준 수정'},axisGrades:Object.fromEntries(axisKeys.map(k=>[k,{grade:'B',why:'확인'}]))}
+sample.claude={sessions:sample.cases.map(c=>({...obs,move:c.task})),answer:{pattern:'평가 제목'},count:1,at:1,evaluation}
+sample.g='B';sample.a=['B','B','B']
+state={admin:true,rows:[sample],reference:sample,benchmark:Object.values(evaluation.styles)}
+for(const page of [referencePage(),details(sample)]) {
+ assert(page.includes('평가 제목'))
+ assert(page.includes('B등급'))
+ assert.equal(page.match(/class="observation"/g).length,3)
+}
+assert(team().includes('내 평가 B등급'))
+`,{window:{},assert})
+console.log('PASS completed Claude reference, staff and team views')
