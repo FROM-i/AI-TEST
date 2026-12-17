@@ -65,7 +65,7 @@ module.exports = async(req,res) => {
           else if(generated.hash!==src.hash)result={write:true,status:409,out:{error:'분석 중 자료가 변경됐습니다. 다시 확인해 주세요.'}}
           else{
             target.claude=generated
-            if(!admin){target.selfUsed=true;target.directingUsed=true}
+            if(!admin){target.selfUsed=true;target.qualityUsed=true}
             result={...run(db,{op:'load'},result.user),write:true}
           }
         }else{

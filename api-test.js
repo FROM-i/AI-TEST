@@ -95,10 +95,11 @@ async function call(cookie,body,status=200){
    assert(prompt.includes('한 문장에 한 가지 생각'))
    assert(prompt.includes('사용자가 AI의 역할을'))
    assert(prompt.includes(requests!==1?'개인에게 답합니다':'대표에게 팀의 AI 활용'))
-   const scenes={}
+   assert(prompt.includes('행동 횟수, 점수 합산'))
+   const scenes={verdict:requests===1?'보류':'A',counter:'반대 근거',reason:'01에서 전제 검증',boundary:'판단 범위',styles:{frame:'목적부터 설정',steer:'실행 위임',learn:'기준 유지'},axisGrades:{frame:{grade:'A',why:'목표'},steer:{grade:'B',why:'선택'},learn:{grade:'보류',why:'미확인'}}}
    const input=JSON.parse(payload.messages[0].content)
    if(input.대표기준){
-     assert.deepEqual(input.대표기준,{frame:3,steer:2,learn:1})
+     assert.deepEqual(input.대표기준,{frame:'목적부터 설정',steer:'실행 위임',learn:'기준 유지'})
      assert(!payload.messages[0].content.includes('private baseline'))
      assert(payload.output_config.format.schema.required.includes('relative'))
      assert(prompt.includes('대표는 정답이나 상한선이 아닙니다'))
@@ -163,7 +164,7 @@ async function call(cookie,body,status=200){
  const key=Buffer.from(process.env.DATA_KEY,'hex')
  const old=open(data,key)
  const account=old.users.find(u=>u.id===id)
- delete account.directingUsed
+ delete account.qualityUsed
  account.claude.version='legacy'
  data=seal(old,key)
  assert((await call(user,load)).rows[0].awaitingReference)
@@ -176,12 +177,12 @@ async function call(cookie,body,status=200){
  const job={op:'claudeRun',id:'reference',hash:ref.hash}
  await call(user,job,403)
  const result=await call(owner,job)
- assert.deepEqual(result.benchmark,[3,2,1])
+ assert.deepEqual(result.benchmark,['목적부터 설정','실행 위임','기준 유지'])
  assert.equal(result.reference.claude.sessions.length,3)
- assert.equal(result.reference.g,'D')
- assert.equal(result.reference.total,3)
- assert.deepEqual(result.reference.a,[0,3,0])
- assert.equal(result.reference.claude.version,'b9c295745aef30ff8613cb4b36137bfe43ba4fead1a105b643143cde4babec50')
+ assert.equal(result.reference.g,'A')
+ assert.equal(result.reference.total,undefined)
+ assert.deepEqual(result.reference.a,['A','B','보류'])
+ assert.equal(result.reference.claude.version,require('./lib/claude').version)
  const after=await call(user,load)
  assert(!after.reference&&!JSON.stringify(after).includes('private baseline'))
  assert(!after.rows[0].selfUsed)
@@ -189,7 +190,7 @@ async function call(cookie,body,status=200){
  const finalJob={op:'claudeRun',id,hash:attempt.hash,previous:attempt.previous}
  const compared=await call(user,finalJob)
  assert.equal(compared.rows[0].claude.relative.axis,'steer')
- assert.deepEqual(compared.rows[0].claude.relative.baseline,[3,2,1])
+ assert.deepEqual(compared.rows[0].claude.relative.baseline,['목적부터 설정','실행 위임','기준 유지'])
  assert(!compared.reference)
  await call(user,finalJob,409)
  assert(!(await call(owner,{op:'claudePreview',id:'team'})).input.includes('private baseline'))

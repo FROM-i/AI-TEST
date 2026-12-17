@@ -44,3 +44,8 @@ header,main{width:min(1240px,91%)}header{height:66px}main{padding-top:16px}.work
 .mygrade h1 small{font-size:20px;letter-spacing:-.02em}
 .contrast{background:#e1efed;padding:20px;margin:16px 0;border-left:3px solid #006b70}
 .contrast p{margin-bottom:0}
+.judgement{margin:24px 0;padding:24px 0;border-block:1px solid var(--line);max-width:820px}
+.judgement h2{font-size:36px;color:#006b70}
+.judgement h3{margin:24px 0 6px;font-size:17px}
+.judgement p{font-size:18px;line-height:1.65;margin:8px 0 18px}
+.compare .row{grid-template-columns:1fr 1.5fr 1.5fr}

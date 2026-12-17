@@ -14,22 +14,19 @@ const rules=[
 ['다음 적용','새로 배운 기준을 다른 상황에 실제로 적용하거나 시험했다.','이번에 배운 기준을 다음 업무에 써보고 어디서 통하는지 확인하세요.']]
 const codes=rules.map((_,i)=>'XYZ'[i>>2]+(i%4+1))
 const fields={start:'처음 생각',offer:'AI의 제안',decision:'내 선택과 이유',result:'실제로 달라진 점',limit:'판단하기 어려운 점'}
-function grade(a,repeat){
- const s=a.reduce((x,y)=>x+y,0),m=Math.min(...a)
- return s>=31&&m>=9&&repeat?'S':s>=25&&m>=6?'A':s>=18&&m>=4?'B':s>=10?'C':'D'
+const rubric={
+ S:'다른 문제에도 통하는 판단 방식을 만들고, 조건이 달라졌을 때 그 방식을 스스로 조정했어요.',
+ A:'AI가 가져온 예상 밖의 관점으로 자기 판단을 시험하고, 근거에 따라 선택을 바꾸거나 지켰어요.',
+ B:'목표와 제약에 맞춰 AI의 제안을 선별하고, 다음에 맡길 일을 바꿔 결과를 이끌었어요.',
+ C:'주어진 방법을 실행하고 다듬는 데 AI를 활용했어요. 판단이 필요한 순간에도 작업 지시에 머문 근거가 있어요.',
+ D:'사람이 판단해야 하는 중요한 선택을 기준 없이 AI에 넘기거나, 분명한 반대 근거를 묵살한 정황이 결정에 영향을 줬어요.',
+ '보류':'지시와 판단의 관계를 확인하기 어려워요. 자료가 부족하다는 뜻입니다.'
 }
-function score(cases){
- const hits=codes.map(k=>cases.filter(c=>c.evidence[k]).length)
- const a=axes.map((_,j)=>hits.slice(j*4,j*4+4).reduce((x,y)=>x+y,0))
- const strong=cases.filter(c=>['Y1','Y3','Y4','Z3'].every(k=>c.evidence[k])).length
- return {hits,a,strong,total:a.reduce((x,y)=>x+y),g:grade(a,strong>=2)}
-}
-function org(rows){
- let done=rows.filter(r=>r.status==='확정'),n=done.length
- if(!n)return null
- const a=axes.map((_,i)=>done.map(r=>r.a[i]).sort((x,y)=>x-y)[Math.floor((n-1)/2)])
- return {a,g:n===rows.length?grade(a,done.filter(r=>r.strong>=2).length>n/2):'보류',n}
-}
+const styles=[
+ ['목적부터 설정','제약부터 설정','방법부터 설정','대화로 문제 탐색','혼합','미확인'],
+ ['실행 위임','대안 탐색','판단 검토','공동 설계','혼합','미확인'],
+ ['기준 유지','기준 수정','다른 업무에 응용','판단 유보','혼합','미확인']
+]
 const contextLens=`분석 대상은 사람이 AI의 사고를 어떻게 이끌었느냐입니다. 업무 주제는 행동을 찾는 단서로만 쓰세요. 제품, 전략, 수익성, 정책의 옳고 그름을 평가하거나 사업 개선안, 실험 설계, 성공 지표를 제안하지 마세요.
 세 대화를 각각 처음부터 끝까지 읽으세요. 업무마다 사람의 첫 지시 → AI가 새로 보탠 생각 → 사람이 그 답을 받은 뒤 한 선택과 후속 지시 → AI의 다음 답에서 실제 달라진 점을 구분하세요. 기록이 끝난 부분은 모른다고 쓰세요. 한 업무의 빈칸을 다른 업무로 채우지 마세요.
 대화마다 다음 세 행동을 독립적으로 판정하세요. 기준은 과업의 난도나 완성도가 아니라 사람의 개입입니다.
@@ -48,4 +45,4 @@ function readCoach(x){
  if(!a||!['risk','ask','check'].every(k=>typeof a[k]==='string'&&a[k].trim().length>=5&&a[k].length<=240))return {}
  return {coach:{risk:a.risk.trim(),ask:a.ask.trim(),check:a.check.trim()}}
 }
-if(typeof module!=='undefined')module.exports={score,org,codes,grade,fields,readCoach,readContext,contextLens}
+if(typeof module!=='undefined')module.exports={rubric,styles,codes,fields,readCoach,readContext,contextLens}

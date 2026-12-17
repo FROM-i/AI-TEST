@@ -29,7 +29,7 @@ function map3d(points,goal,choose,hero=false){
  ctx.beginPath();ctx.strokeStyle=c;ctx.lineWidth=th
  for(let i=0;i<=112;i++){let p=polar(r,start+(end-start)*i/112,z);p[0]+=center[0];p[1]+=center[1];let [x,y]=project(p);if(i)ctx.lineTo(x,y);else ctx.moveTo(x,y)}ctx.stroke()
  }
- const a=record?.a||[6,6,6],pos=v=>[(v[0]-6)*.62,(v[1]-6)*.62,(v[2]-6)*.56],focus=workMode?[0,0,0]:pos(a),base=-2.85,P=project(focus)
+ const placedGrade=!workMode&&record?.a&&!record.a.includes('보류'),a=placedGrade?record.a:null,pos=v=>v?v.map((g,i)=>('DCBAS'.indexOf(g)-2)*(i===2?1.68:1.86)):[0,0,0],focus=workMode?[0,0,0]:pos(a),base=-2.85,P=project(focus)
  spots=[]
  for(let i=-24;i<=24;i++){
  const alpha=i%4?'#47788517':'#47788531'
@@ -42,17 +42,17 @@ function map3d(points,goal,choose,hero=false){
  line(project(polar(8.85,angle,base)),project(polar(i%10?i%5?8.98:9.12:9.36,angle,base)),i%10?'#37636d88':'#123c48',.8)
  }
  for(let i=0;i<3;i++)ring(9.46,base,color[i],i*tau/3,i*tau/3+.41,1.5)
- if(!workMode){
+ if(placedGrade){
  const origin=[-3.72,-3.72,-3.36]
  for(let i=0;i<3;i++){let pt=origin.slice();pt[i]*=-1;let q=project(pt);line(project(origin),q,'#30566180');txt(q[0],q[1]-8,'XYZ'[i],'#315263')}
  }
  const foot=project([focus[0],focus[1],base])
  line(P,foot,'#0083769c');ring(.75,base,'#018876',0,tau,1,focus)
- // Each bundle links one conversation to the user's position. Four strands per observed action.
+ // Each bundle links one conversation to the user's position.
  let tags=[]
  for(let i=0;i<3;i++){
- const c=record?.cases?.[i]||draft[i],n=Object.keys(c?.evidence||{}).length,angle=tau*i/3-.9
- let end=polar(sm?6.45:8,angle,1.35+Math.sin(float+i)*.32),E=project(end),hue=color[i],count=workMode?56:Math.max(1,n*4)
+ const c=record?.cases?.[i]||draft[i],n=0,angle=tau*i/3-.9
+ let end=polar(sm?6.45:8,angle,1.35+Math.sin(float+i)*.32),E=project(end),hue=color[i],count=48
  const intensity=workMode&&!c&&i!==step?.55:1
  ctx.globalAlpha=intensity
  for(let j=0;j<count;j++){
@@ -82,11 +82,8 @@ function map3d(points,goal,choose,hero=false){
    spots.push({q:Q,person})
  }
  }
- if(goal&&goal.join()!=a.join()){
- let Q=project(pos(goal));ctx.setLineDash([3,3]);line(P,Q,'#bb5428',1.5);ctx.setLineDash([]);dot(Q,5,'#be5929','white')
- }
- dot(P,16,'#0a766e1c','#006e71');dot(P,8,'white','#007980');dot(P,5,'#006462')
- if(!workMode){
+ if(placedGrade||workMode){dot(P,16,'#0a766e1c','#006e71');dot(P,8,'white','#007980');dot(P,5,'#006462')}
+ if(placedGrade){
   const name=team?record.name:'내 위치',ty=Math.min(h-18,P[1]+34)
   const label=(name.length>9?name.slice(0,8)+'…':name)+'   '+a.join(' / ')
   ctx.font='600 12px Pretendard, sans-serif'
@@ -98,7 +95,7 @@ function map3d(points,goal,choose,hero=false){
  dot(E,15*k,hue+'16',hue+'7f');dot(E,8*k,'white',hue);dot(E,4.8*k,hue)
  line(E,[tx,ty],hue+'a5',.9)
  ctx.fillStyle='#f8fbf9f5';ctx.fillRect(tx-55,ty-12,110,24)
- txt(tx,ty+4,'대화 0'+(i+1)+'  ·  '+(c?'행동 '+n+'개':i===step?'진행 중':'대기'),hue,11)
+ txt(tx,ty+4,'대화 0'+(i+1)+'  ·  '+(c?'근거 보기':i===step?'진행 중':'대기'),hue,11)
  spots.push({q:E,i},{q:[tx,ty],label:true,i})
  }
  if(running||Math.abs(aim-offset)>.002||Math.abs(lift-lean)>.002)frame=requestAnimationFrame(draw)
