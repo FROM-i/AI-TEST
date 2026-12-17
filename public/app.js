@@ -53,7 +53,7 @@ function openNode(i){
  if(i!==step&&$('answer')?.value&&!draft[step]&&!confirm('입력 중인 답변을 닫고 이동할까요?'))return
  if(i!==step){step=i;render()}$('instruction').scrollIntoView({behavior:'smooth',block:'center'});return
  }
- const c=state.rows[active].cases[i]
+ const c=(screen==='reference'?state.reference:state.rows[active]).cases[i]
  $('modal').innerHTML='<div class="row"><b>대화 0'+(i+1)+'</b><button id="dismiss">닫기 ×</button></div>'+evidence(c).replace('<details>','<details open>')
  $('modal').showModal();bind('dismiss',()=>$('modal').close())
 }
@@ -114,7 +114,11 @@ function comparison(record,id){
  if(!record?.sessions)return ''
  const mine=behaviorKeys.map(k=>record.sessions.filter(s=>s[k]).length)
  const ref=id==='reference'?null:state.benchmark
- return '<div class="compare"><h3>'+(id==='reference'?'내 비교 기준':'대표 사례와 비교')+'</h3><p>세 대화에서 각 행동을 확인한 횟수입니다. 기록이 부족한 경우도 있어요.</p>'+
+ const relative=record.relative
+ const axis=behaviorKeys.indexOf(relative?.axis)
+ const current=ref&&axis>=0&&ref.every((n,i)=>n===relative.baseline[i])
+ const insight=current?'<div class="contrast"><b>'+axes[axis]+'　본인 '+mine[axis]+'건 · 대표 '+ref[axis]+'건</b><p>'+esc(relative.insight)+'</p></div>':ref?'<small>현재 기준으로 집계한 횟수입니다. 이 해석에는 대표와의 비교가 포함되지 않았습니다.</small>':''
+ return '<div class="compare"><h3>'+(id==='reference'?'내 비교 기준':'대표 사례와 비교')+'</h3>'+insight+'<p>세 대화에서 각 행동을 확인한 횟수입니다. 기록이 부족한 경우도 있어요.</p>'+
  axes.map((n,i)=>'<div class="row"><b>'+n+'</b><span>본인 '+mine[i]+' / 3</span>'+(ref?'<span>대표 '+ref[i]+' / 3</span>':'')+'</div>').join('')+
  (ref?'<small>상대 비교는 등급에 반영하지 않습니다.</small>':id==='reference'?'<small>직원에게는 위 세 숫자만 공개됩니다.</small>':'<small>대표 사례를 분석하면 여기에 비교 결과가 표시됩니다.</small>')+'</div>'
 }
@@ -136,7 +140,8 @@ function showAnalysis(a,team,sessions){
 }
 function referencePage(){
  const ref=state.reference
- return '<button class="back" id="home">← 팀으로</button><h1>내 기준 사례</h1>'+report('reference',ref.claude)+'<h2>제출한 세 대화</h2>'+ref.cases.map(evidence).join('')
+ const rubric=rules.map(([name,desc],i)=>'<details><summary>'+codes[i]+'　'+name+'　'+ref.hits[i]+' / 3</summary><p>'+desc+'</p>'+ref.cases.map((c,j)=>'<p>0'+(j+1)+'　'+esc(c.evidence[codes[i]]||'기록 없음')+'</p>').join('')+'</details>').join('')
+ return '<button class="back" id="home">← 팀으로</button><section class="mygrade"><div><small>내 AI 디렉팅 등급</small><h1>'+ref.g+'등급　<small>'+ref.total+' / 36점</small></h1></div><p>직원과 같은 기준으로 계산했습니다.<br>내 등급과 업무 내용은 나만 볼 수 있습니다.</p></section>'+panel(ref)+'<details class="marks"><summary>12개 항목별 점수와 근거</summary>'+rubric+'</details>'+report('reference',ref.claude)+'<h2>제출한 세 대화</h2>'+ref.cases.map(evidence).join('')
 }
 function wireClaude(id){
  bind('previewClaude',async()=>{
@@ -176,7 +181,7 @@ function team(){
  let rows=state.rows,o=org(rows.filter(r=>!r.disabled)),done=rows.filter(r=>!r.disabled&&r.status==='확정'),r=rows[active]
  const samples=done.flatMap(u=>u.cases.map(c=>({...c,user:u}))),picked=samples.filter(c=>c.user.consent&&c.evidence.Y3&&c.evidence.Y1).sort((a,b)=>+(b.outcome===2)-+(a.outcome===2))[0]
  let s='<div class="row"><div class="cap">THE FROM　 /　 TEAM VIEW</div><div><button id="blind">'+(blind?'이름 표시':'이름 가리기')+'　</button><button class="ghost" id="add">＋ 직원 등록</button></div></div>'
- if(!demo)s+='<div class="row refbar"><span>대표 기준　'+(state.benchmark?'적용 중 · '+state.benchmark.join(' / '):state.reference?'세 건 제출 완료 · 분석 전':'등록 전')+'</span><button id="reference" class="link">'+(state.reference?'내 기준 사례 보기':'내 대화 세 건 등록')+' ↗</button></div>'
+ if(!demo)s+='<div class="row refbar"><span>'+(state.reference?'내 등급 '+state.reference.g+' · '+state.reference.total+'/36　':'')+'대표 기준　'+(state.benchmark?'적용 중 · '+state.benchmark.join(' / '):state.reference?'세 건 제출 완료 · 분석 전':'등록 전')+'</span><button id="reference" class="link">'+(state.reference?'내 기준 사례 보기':'내 대화 세 건 등록')+' ↗</button></div>'
  if(r?.cases){
  s+=panel(r,true)+(done.length?report('team',state.teamReport):'<p>검토가 끝난 업무가 생기면 Claude 팀 분석을 실행할 수 있습니다.</p>')+'<div class="board"><div class="copy"><h1>우리 팀이<br>배울 만한 한 수.</h1>'+(picked?'<small>'+esc(picked.user.name)+'　 /　 '+esc(picked.task)+'</small><div class="take"><p>'+esc(picked.story.decision)+'</p><button class="link" data-inspect="'+rows.indexOf(picked.user)+'">이 동료의 세 장면　↗</button></div>':'<p>공유에 동의한 사례를 검토하면 여기에 나타나요.</p>')+'<p>검토한 '+samples.length+'건 중 '+samples.filter(c=>c.evidence.Y1&&c.evidence.Y3).length+'건에서 AI가 다른 방법을 제안했고, 사람이 선택한 이유를 남겼어요.</p><small>효과를 확인했다고 응답한 업무　'+samples.filter(c=>c.outcome===2).length+'건</small></div></div><div><h2>다음에 함께 연습할 일</h2><p>기록에 적게 나온 순서예요. 펼치면 공유에 동의한 동료를 볼 수 있어요.</p>'
  if(o)s+='<details><summary>처음 기대한 일에 따라 결과가 달랐나요?</summary><p>새 제안을 이유 있게 다룬 건수와 전체 건수입니다. 본인이 기억한 의도별로 나눴어요.</p>'+intents.map((n,i)=>{const a=samples.filter(c=>c.intent===i);return a.length?'<div class="row"><span>'+n+'</span><b>'+a.filter(c=>c.evidence.Y1&&c.evidence.Y3).length+' / '+a.length+'건</b></div>':''}).join('')+'</details>'
@@ -191,9 +196,9 @@ function render(){
  $('nav').innerHTML=demo?'<select aria-label="체험 화면" id="switch"><option value="start">데모 · 직원 참여</option><option value="report">데모 · 내 결과</option><option value="team">데모 · 대표 화면</option></select>':'<small>'+(state.admin?'슈퍼바이저':'내 업무')+'</small><button id="logout">나가기</button>'
  if(demo){$('switch').value=state.admin?'team':screen==='result'?'report':'start';$('switch').onchange=e=>mock(e.target.value)}
  bind('logout',logout)
- $('root').innerHTML=(screen==='reference'?referencePage():screen==='work'?work(r):screen==='check'?check():screen==='team'?team():details(r))+(['result','team'].includes(screen)?shared():'')+'<footer>THE FROM　 /　 AI와 일하는 방식　　'+(demo?'시연용 가상 데이터 · 저장되지 않습니다':'사내 교육용 · 개인 결과 공유 금지')+'</footer>'
+ $('root').innerHTML=(screen==='reference'?referencePage():screen==='work'?work(r):screen==='check'?check():screen==='team'?team():details(r))+(['result','team','reference'].includes(screen)?shared():'')+'<footer>THE FROM　 /　 AI와 일하는 방식　　'+(demo?'시연용 가상 데이터 · 저장되지 않습니다':'사내 교육용 · 개인 결과 공유 금지')+'</footer>'
  document.querySelectorAll('[data-node]').forEach(el=>el.onclick=()=>openNode(+el.dataset.node))
- if(screen==='reference'){wireClaude('reference');bind('home',()=>jump('team'))}
+ if(screen==='reference'){map3d([state.reference],target(state.reference)?.a);wireClaude('reference');bind('home',()=>jump('team'))}
  if(screen==='work'){
  if(state.admin){$('root').insertAdjacentHTML('afterbegin','<button class="back" id="exitRef">← 팀으로</button>');bind('exitRef',()=>jump('team'))}
  wireWork(r)

@@ -39,3 +39,8 @@ header,main{width:min(1240px,91%)}header{height:66px}main{padding-top:16px}.work
 .compare{max-width:680px;margin-bottom:26px}
 .compare .row{display:grid;grid-template-columns:1.5fr 1fr 1fr;gap:6px;border-bottom:1px solid var(--line);padding:12px 0;font-variant-numeric:tabular-nums}
 .compare small{display:block;margin:12px 0}
+.mygrade{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;padding:28px 0;border-block:1px solid var(--line);margin:18px 0 34px}
+.mygrade h1{margin:6px 0;color:#006b70}
+.mygrade h1 small{font-size:20px;letter-spacing:-.02em}
+.contrast{background:#e1efed;padding:20px;margin:16px 0;border-left:3px solid #006b70}
+.contrast p{margin-bottom:0}

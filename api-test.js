@@ -96,6 +96,14 @@ async function call(cookie,body,status=200){
    assert(prompt.includes('사용자가 AI의 역할을'))
    assert(prompt.includes(requests!==1?'개인에게 답합니다':'대표에게 팀의 AI 활용'))
    const scenes={}
+   const input=JSON.parse(payload.messages[0].content)
+   if(input.대표기준){
+     assert.deepEqual(input.대표기준,{frame:3,steer:2,learn:1})
+     assert(!payload.messages[0].content.includes('private baseline'))
+     assert(payload.output_config.format.schema.required.includes('relative'))
+     assert(prompt.includes('대표는 정답이나 상한선이 아닙니다'))
+     scenes.relative={axis:'steer',insight:'두 대화에서 AI가 맡은 일을 바꿨어요.'}
+   }
    if(requests!==1)for(let i=1;i<=3;i++){
      assert(payload.output_config.format.schema.required.includes('session'+i))
      scenes['session'+i]={move:'지시 변화 '+i,frame:'목적',steer:i<3?'추가 지시':'',learn:i===1?'판단 변화':''}
@@ -170,12 +178,19 @@ async function call(cookie,body,status=200){
  const result=await call(owner,job)
  assert.deepEqual(result.benchmark,[3,2,1])
  assert.equal(result.reference.claude.sessions.length,3)
+ assert.equal(result.reference.g,'D')
+ assert.equal(result.reference.total,3)
+ assert.deepEqual(result.reference.a,[0,3,0])
+ assert.equal(result.reference.claude.version,'b9c295745aef30ff8613cb4b36137bfe43ba4fead1a105b643143cde4babec50')
  const after=await call(user,load)
  assert(!after.reference&&!JSON.stringify(after).includes('private baseline'))
  assert(!after.rows[0].selfUsed)
  const attempt=await call(user,{op:'claudePreview',id})
  const finalJob={op:'claudeRun',id,hash:attempt.hash,previous:attempt.previous}
- await call(user,finalJob)
+ const compared=await call(user,finalJob)
+ assert.equal(compared.rows[0].claude.relative.axis,'steer')
+ assert.deepEqual(compared.rows[0].claude.relative.baseline,[3,2,1])
+ assert(!compared.reference)
  await call(user,finalJob,409)
  assert(!(await call(owner,{op:'claudePreview',id:'team'})).input.includes('private baseline'))
  console.log('PASS private supervisor baseline, 3 independent sessions and one legacy retry')
