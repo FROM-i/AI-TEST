@@ -73,7 +73,10 @@ async function call(cookie,body,status=200){
  cases[0].context='처음 목적과 달라진 조건'
  const user=sessions[0].cookie
  const id=(await call(user,{op:'submit',cases})).rows[0].id
- await call(user,{op:'claudePreview',id},403)
+ const other=sessions[1].cookie
+ await call(other,{op:'claudePreview',id},403)
+ await call(user,{op:'claudePreview',id:'team'},403)
+ assert.equal((await call(user,{op:'claudePreview',id})).previous,0)
  const preview=await call(owner,{op:'claudePreview',id})
  assert(preview.input.includes(cases[0].context))
  assert(!preview.input.includes(batch[0].email)&&!preview.input.includes(batch[0].name))
@@ -87,15 +90,16 @@ async function call(cookie,body,status=200){
    const payload=JSON.parse(opts.body)
    assert.equal(payload.model,'claude-fable-5-2')
    assert.equal(payload.max_tokens,16384)
-   assert.equal(payload.output_config.effort,requests===0?'high':'xhigh')
+   assert.equal(payload.output_config.effort,requests!==1?'high':'xhigh')
    const prompt=payload.system
    assert(prompt.includes('한 문장에 한 가지 생각'))
    assert(prompt.includes('완벽히 성공해도 원래 문제가 남는 상황'))
-   assert(prompt.includes(requests===0?'개인에게 답합니다':'대표에게 팀의 다음 업무'))
+   assert(prompt.includes(requests!==1?'개인에게 답합니다':'대표에게 팀의 다음 업무'))
    requests++
    return Response.json({stop_reason:'end_turn',content:[{type:'thinking'},{type:'text',text:JSON.stringify({pattern:'선택',evidence:'실제 사례',risk:'위험',ask:'질문',check:'확인'})}]})
  }
- await call(user,ask,403)
+ await call(other,ask,403)
+ await call(user,{...ask,id:'team'},403)
  await call(owner,{...ask,hash:'stale'},409)
  conflicts=1
  await call(owner,ask)
@@ -110,6 +114,39 @@ async function call(cookie,body,status=200){
  assert.equal(requests,2)
  assert(!(await call(user,load)).teamReport)
  assert(!(await call(owner,{op:'review',id,cases,rev:1,note:'다시 검토'})).teamReport)
+ const previewSelf=await call(user,{op:'claudePreview',id})
+ const own={op:'claudeRun',id,hash:previewSelf.hash,previous:previewSelf.previous}
+ const good=global.fetch
+ global.fetch=async()=>Response.json({},{status:429})
+ await call(user,own,502)
+ assert.equal((await call(user,load)).rows[0].selfUsed,false)
+ let release,started
+ const gate=new Promise(resolve=>{release=resolve})
+ const ready=new Promise(resolve=>{started=resolve})
+ global.fetch=async(...args)=>{started();await gate;return good(...args)}
+ const running=call(user,own)
+ await ready
+ await call(first[0].cookie,own,409)
+ await call(owner,own,409)
+ conflicts=1
+ release()
+ const saved=await running
+ assert(saved.rows[0].selfUsed)
+ assert.equal(saved.rows.length,1)
+ assert.equal(requests,3)
+ await call(user,own,409)
+ await call(user,{op:'claudePreview',id},409)
+ global.fetch=good
+ for(let j=0;j<2;j++){
+   const v=await call(owner,{op:'claudePreview',id})
+   assert(v.previous)
+   await call(owner,{...own,previous:v.previous})
+ }
+ assert.equal(requests,5)
+ assert((await call(user,load)).rows[0].selfUsed)
+ await call(owner,{op:'review',id,cases,rev:2,note:'동일 자료 검토'})
+ assert((await call(user,load)).rows[0].claude)
+ console.log('PASS staff self-service, one saved run, failed retry, parallel lock and unrestricted supervisor reruns')
  console.log('PASS mock Claude access, redaction, retries, caching and report invalidation')
  console.log('PASS login, identity, registration, cookies, revocation, mock private storage')
 })()

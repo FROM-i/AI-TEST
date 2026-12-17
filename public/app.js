@@ -109,10 +109,13 @@ function panel(r,team=false){
 }
 function report(id,record){
  const team=id==='team'
- if(!state.admin&&!record)return ''
+ if(demo||(!state.admin&&team))return ''
+ const used=!state.admin&&state.rows[active]?.selfUsed
  const title=record?esc(record.answer.pattern):team?'우리 팀은 AI에 어디까지 맡길까?':'세 대화 함께 읽기'
- return '<section class="report"><small>CLAUDE　 /　 FABLE 5.2</small><h2>'+title+'</h2>'+
- (record?'<small>'+new Date(record.at).toLocaleDateString('ko-KR')+' · '+record.count+'명 · '+record.count*3+'건</small>'+showAnalysis(record.answer,team,true)+(record.previous?(state.admin?'<button class="link" id="previewClaude">새 기준으로 다시 분석하기 ↗</button>':'<small>이전 기준으로 작성한 해석입니다.</small>'):''):'<p>'+(team?'검토가 끝난 구성원의 업무를 비교해 팀이 함께 시험할 방법을 찾습니다.':'세 업무를 비교해 어떤 선택을 다시 검토할지 짚습니다. 결과는 본인과 슈퍼바이저에게 보입니다.')+'</p><button class="link" id="previewClaude">전송할 내용 확인　↗</button>')+'</section>'
+ const intro=team?'검토가 끝난 구성원의 업무를 비교해 팀이 함께 시험할 방법을 찾습니다.':state.admin?'세 업무를 비교해 어떤 선택을 다시 검토할지 짚습니다.':'제출한 업무 대화 세 건을 그대로 사용합니다. 결과는 본인과 슈퍼바이저만 볼 수 있습니다.'
+ const body=record?'<small>'+new Date(record.at).toLocaleDateString('ko-KR')+' · '+record.count+'명 · '+record.count*3+'건</small>'+showAnalysis(record.answer,team,true):'<p>'+intro+'</p>'
+ const action=used?'<p>다시 분석할 수 있는 1회를 사용했습니다.</p>':'<button class="link" id="previewClaude">'+(record||!state.admin?'다시 분석하기':'전송할 내용 확인')+'　↗</button>'+(!state.admin?'<small>　1회 가능</small>':'')
+ return '<section class="report"><small>CLAUDE　 /　 FABLE 5.2</small><h2>'+title+'</h2>'+body+action+'</section>'
 }
 function wireClaude(id){
  const saved=id==='team'?state.teamReport:state.rows[active]?.claude
@@ -124,7 +127,7 @@ function wireClaude(id){
  const v=await request({op:'claudePreview',id})
  if(current!==state||!button.isConnected)return
  const modal=$('modal')
- modal.innerHTML='<h2>Claude Fable 5.2</h2><p>'+v.count+'명 · 업무 '+v.count*3+'건을 Anthropic API로 보냅니다. 이름과 기밀이 남아 있다면 닫고 기록을 수정하세요.</p><textarea readonly aria-label="전송할 기록">'+esc(JSON.stringify(JSON.parse(v.input),null,2))+'</textarea><p id="progress">'+(v.ready?'실행하면 API 사용료가 발생합니다.':'Vercel에 ANTHROPIC_API_KEY를 등록하고 재배포하세요.')+'</p><div class="row"><button id="dismiss">닫기</button>'+(v.ready?'<button class="cta" id="runClaude">전송하고 분석</button>':'')+'</div>'
+ modal.innerHTML='<h2>Claude Fable 5.2</h2><p>'+v.count+'명 · 업무 '+v.count*3+'건을 Anthropic API로 보냅니다. 이름이나 기밀이 있으면 전송하지 마세요.</p><textarea readonly aria-label="전송할 기록">'+esc(JSON.stringify(JSON.parse(v.input),null,2))+'</textarea><p id="progress">'+(v.ready?(v.previous?'새 해석이 기존 해석을 대체합니다. ':'')+(state.admin?'실행하면 API 사용료가 발생합니다.':'새 해석을 저장하면 1회를 사용합니다. 등급은 그대로입니다. 회사 API 사용료가 발생합니다.'):(state.admin?'Vercel에 ANTHROPIC_API_KEY를 등록하고 재배포하세요.':'현재 분석을 사용할 수 없습니다.'))+'</p><div class="row"><button id="dismiss">닫기</button>'+(v.ready?'<button class="cta" id="runClaude">전송하고 분석</button>':'')+'</div>'
  modal.showModal()
  bind('dismiss',()=>modal.close())
  bind('runClaude',async()=>{
@@ -132,7 +135,7 @@ function wireClaude(id){
  run.disabled=true;button.disabled=true
  progress.textContent='세부 기록을 비교하고 있습니다. 창을 닫아도 요청은 계속됩니다.'
  try{
- const data=await request({op:'claudeRun',id,hash:v.hash})
+ const data=await request({op:'claudeRun',id,hash:v.hash,previous:v.previous})
  if(state!==current)return
  if(run.isConnected)modal.close()
  state=data;render()

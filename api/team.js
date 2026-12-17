@@ -27,7 +27,7 @@ module.exports = async(req,res) => {
   const sid=(req.headers.cookie||'').match(/(?:^|;\s*)__Host-from=([a-f0-9]{64}|s1\.[a-f0-9]{32}\.\d{13}\.[a-f0-9]{64})(?:;|$)/)?.[1]
   let stage='read'
   // Cache only a successful activation within this request, never across accounts.
-  let pending,generated
+  let pending,generated,job,failure
   try {
     for(let i=0;i<10;i++){
       if(i)await pause(i-1)
@@ -51,22 +51,39 @@ module.exports = async(req,res) => {
         if(result.activation)pending={...result.activation,result}
       }
       stage='action'
+      let start
       if(result.user&&['claudePreview','claudeRun'].includes(req.body.op)){
-        if(result.user!==db.supervisor)return res.status(403).json({error:'슈퍼바이저만 분석할 수 있습니다.'})
-        const src=source(db,req.body.id)
-        if(req.body.op==='claudePreview')return res.status(200).json({input:src.input,hash:src.hash,count:src.count,ready:!!process.env.ANTHROPIC_API_KEY?.trim()})
-        if(req.body.hash!==src.hash)return res.status(409).json({error:'기록이 달라졌습니다. 전송 내용을 다시 확인하세요.'})
-        if(src.target.claude?.hash===src.hash)return res.status(200).json(run(db,{op:'load'},result.user).out)
-        if(!process.env.ANTHROPIC_API_KEY?.trim())return res.status(503).json({error:'Vercel에 ANTHROPIC_API_KEY를 등록하고 재배포하세요.'})
-        if(!generated){
-          try{generated=await generate(src)}catch(e){
-            const error=({401:'API 키를 확인하세요.',403:'Claude Fable 5.2 사용 권한을 확인하세요.',429:'Claude 요청 한도에 도달했습니다.',400:'API 잔액과 요청 설정을 확인하세요.'})[e.provider]||'Claude 분석을 완료하지 못했습니다. 기존 결과는 유지됩니다.'
-            return res.status(502).json({error})
+        const admin=result.user===db.supervisor
+        if(!admin&&(req.body.id!==result.user.id||!result.user.raw))
+          return res.status(403).json({error:'본인이 제출한 업무만 분석할 수 있습니다.'})
+        const src=source(db,req.body.id),target=src.target
+        const previous=target.claude?.at||0
+        if(job){
+          if(target.busy?.id!==job)return res.status(409).json({error:'분석 요청이 변경됐습니다. 새로고침해 주세요.'})
+          delete target.busy
+          if(failure)result={write:true,status:502,out:{error:failure}}
+          else if(generated.hash!==src.hash)result={write:true,status:409,out:{error:'분석 중 자료가 변경됐습니다. 다시 확인해 주세요.'}}
+          else{
+            target.claude=generated
+            if(!admin)target.selfUsed=true
+            result={...run(db,{op:'load'},result.user),write:true}
           }
-          continue // Re-read storage and authenticate again after the network call.
+        }else{
+          if(!admin&&target.selfUsed)return res.status(409).json({error:'다시 분석할 수 있는 1회를 사용했습니다. 새로고침하면 결과를 볼 수 있습니다.'})
+          if(target.busy?.until>Date.now())return res.status(409).json({error:'이미 분석 중입니다. 잠시 후 새로고침해 주세요.'})
+          const ready=!!process.env.ANTHROPIC_API_KEY?.trim()
+          if(req.body.op==='claudePreview')return res.status(200).json({input:src.input,hash:src.hash,count:src.count,ready,previous})
+          if(req.body.hash!==src.hash)return res.status(409).json({error:'기록이 달라졌습니다. 전송 내용을 다시 확인하세요.'})
+          // An explicit rerun must name the report shown in the user's preview.
+          if((req.body.previous??0)!==previous){
+            if(target.claude?.hash===src.hash)return res.status(200).json(run(db,{op:'load'},result.user).out)
+            return res.status(409).json({error:'이전 결과가 변경됐습니다. 새로고침해 주세요.'})
+          }
+          if(!ready)return res.status(503).json({error:'분석 설정을 확인해 주세요.'})
+          target.busy={id:require('node:crypto').randomUUID(),until:Date.now()+210000}
+          start=src
+          result={write:true}
         }
-        src.target.claude=generated
-        result={...run(db,{op:'load'},result.user),write:true}
       }else if(result.user)result=run(db,req.body,result.user)
 
       if(result.write){
@@ -89,6 +106,15 @@ module.exports = async(req,res) => {
           if(conflict(e))continue
           throw e
         }
+      }
+      // Only the request that committed this lease may make a paid call.
+      if(start){
+        job=start.target.busy.id
+        try{generated=await generate(start)}catch(e){
+          failure=({401:'API 키를 확인하세요.',403:'Claude Fable 5.2 사용 권한을 확인하세요.',429:'Claude 요청 한도에 도달했습니다.',400:'API 잔액과 요청 설정을 확인하세요.'})[e.provider]||'Claude 분석에 실패했습니다. 기존 결과와 남은 횟수는 유지됩니다.'
+        }
+        i=-1
+        continue
       }
       if(result.cookie!==undefined)res.setHeader('Set-Cookie','__Host-from='+result.cookie+'; HttpOnly; Secure; SameSite=Strict; Path=/; Max-Age='+(result.cookie?7200:0))
       return res.status(result.status||200).json(result.out)
