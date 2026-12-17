@@ -30,4 +30,9 @@ function org(rows){
  const a=axes.map((_,i)=>done.map(r=>r.a[i]).sort((x,y)=>x-y)[Math.floor((n-1)/2)])
  return {a,g:n===rows.length?grade(a,done.filter(r=>r.strong>=2).length>n/2):'보류',n}
 }
-if(typeof module!=='undefined')module.exports={score,org,codes,grade,fields}
+function readCoach(x){
+ const a=x.coach
+ if(!a||!['risk','ask','check'].every(k=>typeof a[k]==='string'&&a[k].trim().length>=5&&a[k].length<=240))return {}
+ return {coach:{risk:a.risk.trim(),ask:a.ask.trim(),check:a.check.trim()}}
+}
+if(typeof module!=='undefined')module.exports={score,org,codes,grade,fields,readCoach}
