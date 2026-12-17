@@ -169,7 +169,7 @@ async function request(data){
  if(!r.ok)throw Error(v.error||'잠시 후 다시 시도해 주세요.')
  return v
 }
-async function logout(){try{await request({op:'logout'});location.replace('/')}catch{toast('로그아웃에 실패했습니다. 다시 시도해 주세요.')}}
+async function logout(){try{await request({op:'logout'});location.replace('/')}catch{toast('로그아웃을 완료하지 못했습니다. 다시 시도해 주세요.')}}
 function login(first=false){
  screen='login';state=null;draft=[];step=active=0;$('nav').innerHTML='<small>AI DIRECTING</small>'
  $('root').innerHTML='<div class="entry"><div class="skyLogin"><h1>AI와 일하는 방식</h1>'+scene()+'</div><form id="entry"><h2>'+(first?'처음 접속하시나요?':'로그인')+'</h2><label>이름<input id="person" autocomplete="name" maxlength="32" required></label><label>사내 메일<input id="mail" type="email" placeholder="name@from.co.kr" autocomplete="username" required></label>'+(first?'<label>일회용 등록 코드<input id="activation" autocomplete="off" required></label>':'')+'<label>'+(first?'새 비밀번호 · 12자 이상':'비밀번호')+'<input id="pw" type="password" autocomplete="'+(first?'new-password':'current-password')+'" minlength="12" maxlength="128" required></label>'+(first?'<label>비밀번호 확인<input id="again" type="password" autocomplete="new-password" required></label>':'')+'<button class="cta" id="enter">'+(first?'비밀번호 설정하고 시작하기':'로그인')+'</button><button type="button" class="link" id="mode">'+(first?'로그인으로 돌아가기':'등록 코드로 처음 시작하기')+'</button><div id="issue" role="alert"></div></form></div>'
@@ -178,11 +178,11 @@ function login(first=false){
  $('entry').onsubmit=async e=>{
  e.preventDefault()
  if(first&&$('again').value!==$('pw').value){$('issue').textContent='비밀번호가 서로 다릅니다.';return}
- $('enter').disabled=true
+ $('issue').textContent='';$('enter').disabled=true
  try{await request({op:first?'activate':'login',email:$('mail').value,name:$('person').value,password:$('pw').value,code:$('activation')?.value});await call('load')}
  catch(e){$('issue').textContent=e.message}
  finally{if($('enter'))$('enter').disabled=false}
  }
 }
 if(demo)mock('start')
-else request({op:'load'}).then(v=>{state=v;jump(v.admin?'team':v.rows[0].cases?'result':'work')}).catch(()=>login())
+else request({op:'load'}).then(v=>{state=v;jump(v.admin?'team':v.rows[0].cases?'result':'work')}).catch(e=>{login();if(e.message!=='로그인이 필요합니다.')$('issue').textContent=e.message})
