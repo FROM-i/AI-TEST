@@ -55,5 +55,23 @@ for(const page of [referencePage(),details(sample)]) {
  assert.equal(page.match(/class="observation"/g).length,3)
 }
 assert(team().includes('내 평가 B등급'))
+state.admin=false
+sample.canReplace=true
+const page=details(sample)
+assert(page.includes('새 안내문으로 다시 제출'))
+assert(page.indexOf('class="takeaways"')<page.indexOf('세 대화에서 찾은 근거'))
+assert.equal(page.match(/<li>/g).length,3)
+assert(page.includes('<details class="deeper"><summary>세 대화에서 찾은 근거'))
+replacing=sample
+assert(work(sample).includes('한 프로젝트에 대화가 여러 개라면'))
+assert(pasteHint('기록 부족',1).includes('대화창'))
+for(const slot of [1,2,3]){
+ const p=promptFor(slot)
+ const x=JSON.parse(p.slice(p.lastIndexOf('{"format"')))
+ assert.equal(parse(JSON.stringify(x),slot).format,'flow1')
+ assert.throws(()=>parse(JSON.stringify(x),slot+1))
+ delete x.review.room
+ assert.throws(()=>parse(JSON.stringify(x),slot))
+}
 `,{window:{},assert})
 console.log('PASS completed Claude reference, staff and team views')

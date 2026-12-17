@@ -97,6 +97,9 @@ async function call(cookie,body,status=200){
    assert(prompt.includes(requests!==1?'개인에게 답합니다':'대표에게 팀의 AI 활용'))
    assert(prompt.includes('행동 횟수, 점수 합산'))
    const scenes={verdict:requests===1?'보류':'A',counter:'반대 근거',reason:'01에서 전제 검증',boundary:'판단 범위',styles:{frame:'목적부터 설정',steer:'실행 위임',learn:'기준 유지'},axisGrades:{frame:{grade:'A',why:'목표'},steer:{grade:'B',why:'선택'},learn:{grade:'보류',why:'미확인'}}}
+   assert(prompt.includes('업무가 달랐어도')&&prompt.includes('다른 사람의 대화에 그대로'))
+   scenes.fairness='업무 조건'
+   scenes.criteria=Object.fromEntries(['definition','leverage','shift','control','transfer'].map(k=>[k,'근거']))
    const input=JSON.parse(payload.messages[0].content)
    if(input.대표기준){
      assert.deepEqual(input.대표기준,{frame:'목적부터 설정',steer:'실행 위임',learn:'기준 유지'})
@@ -107,7 +110,7 @@ async function call(cookie,body,status=200){
    }
    if(requests!==1)for(let i=1;i<=3;i++){
      assert(payload.output_config.format.schema.required.includes('session'+i))
-     scenes['session'+i]={move:'지시 변화 '+i,frame:'목적',steer:i<3?'추가 지시':'',learn:i===1?'판단 변화':''}
+     scenes['session'+i]={problem:'처음',usual:'추정',possible:'가능',opportunity:'재량',move:'지시 변화 '+i,frame:'목적',steer:i<3?'추가 지시':'',learn:i===1?'판단 변화':''}
    }
    requests++
    return Response.json({stop_reason:'end_turn',content:[{type:'thinking'},{type:'text',text:JSON.stringify({...scenes,pattern:'선택',evidence:'실제 사례',risk:'위험',ask:'질문',check:'확인'})}]})
@@ -194,6 +197,26 @@ async function call(cookie,body,status=200){
  assert(!compared.reference)
  await call(user,finalJob,409)
  assert(!(await call(owner,{op:'claudePreview',id:'team'})).input.includes('private baseline'))
+ const refreshed=cases.map(c=>({...c,context:'새 흐름 '+c.slot,format:'flow1',review:{...require('./public/rules').flowFields}}))
+ const prior=open(data,key)
+ prior.reference.claude.version=require('./lib/claude').previousVersion
+ data=seal(prior,key)
+ await call(user,{op:'replace',cases:refreshed,rev:3},400)
+ await call(owner,{op:'replace',cases,rev:0},400)
+ await call(owner,{op:'replace',cases:refreshed.slice(1),rev:0},400)
+ const staged=await call(owner,{op:'replace',cases:refreshed,rev:0})
+ assert.equal(staged.reference.g,'A');assert(staged.reference.pendingCases)
+ assert(!JSON.stringify(await call(user,load)).includes('새 흐름'))
+ const next=await call(owner,{op:'claudePreview',id:'reference'})
+ assert(next.input.includes('새 흐름'))
+ const freshJob={op:'claudeRun',id:'reference',hash:next.hash,previous:next.previous}
+ global.fetch=async()=>Response.json({},{status:429});await call(owner,freshJob,502)
+ assert((await call(owner,load)).reference.pendingCases)
+ global.fetch=good
+ const renewed=await call(owner,freshJob)
+ assert(!renewed.reference.pendingCases&&!renewed.reference.canReplace)
+ assert.equal(renewed.reference.cases[0].format,'flow1')
+ console.log('PASS private resubmission, previous grade retention, failed retry and promotion')
  console.log('PASS private supervisor baseline, 3 independent sessions and one legacy retry')
  console.log('PASS staff self-service, one saved run, failed retry, parallel lock and unrestricted supervisor reruns')
  console.log('PASS mock Claude access, redaction, retries, caching and report invalidation')

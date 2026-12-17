@@ -1,6 +1,6 @@
 const {source,generate}=require('../lib/claude')
 const { get, put, head } = require('@vercel/blob')
-const { run, seal, open, canAnalyze } = require('../lib/core')
+const { run, seal, open, ready:referenceReady, promote, canAnalyze } = require('../lib/core')
 const { auth, fresh } = require('../lib/auth')
 const path = 'team/direction-v4.bin'
 const tag = value => String(value || '').trim().replace(/^W\//, '').replace(/^"([^"]+)"$/, '$1')
@@ -64,11 +64,14 @@ module.exports = async(req,res) => {
           if(failure)result={write:true,status:502,out:{error:failure}}
           else if(generated.hash!==src.hash)result={write:true,status:409,out:{error:'분석 중 자료가 변경됐습니다. 다시 확인해 주세요.'}}
           else{
+            const replacement=!!target.pendingCases
+            if(!src.team)promote(target)
             target.claude=generated
-            if(!admin){target.selfUsed=true;target.qualityUsed=true}
+            if(!admin||(replacement&&!src.team&&target!==db.reference)){target.selfUsed=true;target.qualityUsed=true}
             result={...run(db,{op:'load'},result.user),write:true}
           }
         }else{
+          if(!src.team&&target!==db.reference&&target.pendingCases&&!referenceReady(db))return res.status(409).json({error:'새 제출 내용은 저장했습니다. 대표의 새 기준 평가가 끝나면 분석할 수 있습니다.'})
           if(!admin&&!canAnalyze(db,target))return res.status(409).json({error:'다시 분석할 수 있는 1회를 사용했습니다. 새로고침하면 결과를 볼 수 있습니다.'})
           if(target.busy?.until>Date.now())return res.status(409).json({error:'이미 분석 중입니다. 잠시 후 새로고침해 주세요.'})
           const ready=!!process.env.ANTHROPIC_API_KEY?.trim()

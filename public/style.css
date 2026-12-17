@@ -49,3 +49,22 @@ header,main{width:min(1240px,91%)}header{height:66px}main{padding-top:16px}.work
 .judgement h3{margin:24px 0 6px;font-size:17px}
 .judgement p{font-size:18px;line-height:1.65;margin:8px 0 18px}
 .compare .row{grid-template-columns:1fr 1.5fr 1.5fr}
+.resubmit{background:#e2f2ef;padding:24px clamp(16px,4vw,40px);margin:20px 0 36px;border-left:3px solid #006b70;word-break:keep-all}
+.resubmit h2{margin:0 0 6px;font-size:clamp(20px,2.2vw,28px)}
+.resubmit p{margin:8px 0;line-height:1.6}
+.resubmit .cta{margin:12px 0;display:block}
+.report .takeaways{list-style:none;margin:24px 0 28px;padding:0;max-width:840px;word-break:keep-all;overflow-wrap:anywhere}
+.takeaways li{display:grid;grid-template-columns:8px 92px 1fr;gap:12px;align-items:baseline;padding:10px 0;font-size:17px;line-height:1.65;letter-spacing:-.025em}
+.takeaways li:before{content:"";height:7px;width:7px;border-radius:50%;background:#087b79;align-self:start;margin-top:.62em}
+.takeaways b{font-size:15px;color:#006967}
+.report details.deeper{margin:0;padding:0;border:0;border-top:1px solid #13394826}
+.report .deeper>summary{padding:18px 0;font-size:16px;cursor:pointer}
+.report .deeper p{line-height:1.75;max-width:72ch;word-break:keep-all;overflow-wrap:anywhere}
+@media(max-width:620px){.takeaways li{grid-template-columns:7px 1fr;gap:3px 10px;font-size:16px}.takeaways span{grid-column:2}}
+.desk>div{min-width:0;word-break:keep-all;overflow-wrap:anywhere}
+.desk .pick{border-left:2px solid #19827e;padding-left:16px;margin:20px 0 30px}
+.desk .pick p{font-size:15px;margin:10px 0}
+.desk .pick details{border:0;margin:0;padding:0}
+.desk .pick summary{padding:5px 0;color:#006967;font-weight:650;cursor:pointer}
+.desk .response>small,.desk>div>small{display:block;color:#006967;font-weight:700;letter-spacing:.04em}
+@media(max-width:760px){.desk .response{margin-top:28px}}
