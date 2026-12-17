@@ -3,7 +3,7 @@ const { run, seal, open } = require('../lib/core')
 const { auth, fresh } = require('../lib/auth')
 const path = 'team/direction-v4.bin'
 const tag = value => String(value || '').trim().replace(/^W\//, '').replace(/^"([^"]+)"$/, '$1')
-const pause = i => new Promise(resolve => setTimeout(resolve, 60 * 2 ** i + Math.random()*70))
+const pause = i => new Promise(resolve => setTimeout(resolve, 50 + Math.random()*Math.min(1600,100*2**i)))
 function conflict(e) {
   return /PreconditionFailed|ETag mismatch|already exists|precondition failed/i.test([e.name,e.constructor.name,e.message].join(' '))
 }
@@ -25,8 +25,10 @@ module.exports = async(req,res) => {
   const key=Buffer.from(DATA_KEY,'hex')
   const sid=(req.headers.cookie||'').match(/(?:^|;\s*)__Host-from=([a-f0-9]{64}|s1\.[a-f0-9]{32}\.\d{13}\.[a-f0-9]{64})(?:;|$)/)?.[1]
   let stage='read'
+  // Cache only a successful activation within this request, never across accounts.
+  let pending
   try {
-    for(let i=0;i<4;i++){
+    for(let i=0;i<10;i++){
       if(i)await pause(i-1)
       stage='read'
       const r=await get(path,{access:'private',useCache:false})
@@ -35,7 +37,18 @@ module.exports = async(req,res) => {
       stage='decode'
       const db=r?open(raw,key):fresh()
       stage='auth'
-      let result=await auth(db,req.body,sid,process.env.SETUP_CODE===DATA_KEY?null:process.env.SETUP_CODE)
+      let result
+      if(pending){
+        const account=[db.supervisor,...db.users].find(u=>u.id===pending.id)
+        if(!account||JSON.stringify(account)!==pending.before||Date.now()>=pending.expiry)
+          return res.status(409).json({error:'계정 또는 등록 코드가 변경됐습니다. 다시 확인해 주세요.'})
+        if(account===db.supervisor)db.supervisor=pending.account
+        else db.users[db.users.indexOf(account)]=pending.account
+        result=pending.result
+      }else{
+        result=await auth(db,req.body,sid,process.env.SETUP_CODE===DATA_KEY?null:process.env.SETUP_CODE)
+        if(result.activation)pending={...result.activation,result}
+      }
       stage='action'
       if(result.user)result=run(db,req.body,result.user)
       if(result.write){

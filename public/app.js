@@ -97,8 +97,13 @@ function target(r){
  return best&&{a:best,next,need}
 }
 function stats(a){return '<div class="stat">'+axes.map((n,i)=>'<span><small><i>'+'XYZ'[i]+'</i>　'+n+'</small><b>'+a[i]+' <small>/ 12</small></b><div class="track"><div style="width:'+a[i]*100/12+'%"></div></div></span>').join('')+'</div>'}
+function colleagues(r){return state.rows.filter(u=>u!==r&&!u.disabled&&u.cases)}
 function panel(r,team=false){
- return '<div class="panel"><div class="row topaxis"><h2>'+esc(r.name)+'님의 AI 디렉팅</h2><small>'+(team?'보라색 점을 누르면 다른 구성원을 볼 수 있습니다.':'현재 위치와 다음 등급의 좌표 예시')+'</small></div>'+scene()+'<div class="chapters">'+r.cases.map((c,i)=>'<button data-node="'+i+'"><i>0'+(i+1)+'</i> '+esc(c.task)+' ↗</button>').join('')+'</div><div class="legend"><i>●</i> 현재 위치　'+(team?'● 동료':target(r)?'<span class="amber">●</span> 다음 위치 예시':'')+'　·　노드를 누르면 대화별 근거가 열립니다.</div>'+stats(r.a)+'</div>'
+ const others=team?colleagues(r):[]
+ const hint=others.length?'보라색 마름모를 누르면 해당 구성원의 결과가 열립니다.':'대화 번호를 누르면 확인된 행동을 볼 수 있습니다.'
+ const who=team?esc(r.name):'내 위치'
+ const legend=others.length?'<span><b class="peer">◆</b> 다른 구성원 '+others.length+'명</span>':!team&&target(r)?'<span><b class="amber">●</b> 다음 위치 예시</span>':''
+ return '<div class="panel"><div class="row topaxis"><h2>'+esc(r.name)+'님의 AI 디렉팅</h2><small>'+hint+'</small></div>'+scene()+'<div class="chapters">'+r.cases.map((c,i)=>'<button data-node="'+i+'"><i>0'+(i+1)+'</i> '+esc(c.task)+' ↗</button>').join('')+'</div><div class="legend"><span><i>◉</i> '+who+'　'+r.a.join(' / ')+'</span>'+legend+'<span>01–03　업무 대화별 행동 수</span></div>'+stats(r.a)+'</div>'
 }
 function motto(r){
  let h=r.hits
@@ -137,7 +142,7 @@ function render(){
  }
  if(screen==='team'){
  const select=i=>{active=i;render();document.querySelector('.panel')?.scrollIntoView({block:'center'})}
- if(r?.cases)map3d([r,...state.rows.filter(u=>u!==r&&!u.disabled&&u.cases)],null,u=>select(state.rows.indexOf(u)))
+ if(r?.cases)map3d([r,...colleagues(r)],null,u=>select(state.rows.indexOf(u)))
  document.querySelectorAll('[data-person]').forEach(b=>b.onclick=()=>select(+b.dataset.person))
  document.querySelectorAll('[data-inspect]').forEach(b=>b.onclick=()=>{active=+b.dataset.inspect;jump('result')})
  document.querySelectorAll('[data-reset]').forEach(b=>b.onclick=()=>manage(state.rows[+b.dataset.reset]))

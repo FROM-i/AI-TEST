@@ -5,7 +5,7 @@ let data,rev=0,conflicts=0,missing=false
 require.cache[require.resolve('@vercel/blob')]={exports:{
  head:async()=>({etag:String(rev)}),
  get:async(path,opt)=>{assert.equal(opt.access,'private');assert.equal(opt.useCache,false);return data?{stream:new Response(data).body,blob:{etag:missing?'':'"'+rev+'"'}}:null},
- put:async(path,buf,opt)=>{assert.equal(opt.access,'private');if(data)assert.equal(opt.ifMatch,String(rev));if(conflicts>0){conflicts--;throw Error('ETag mismatch')}data=buf;rev++}
+ put:async(path,buf,opt)=>{assert.equal(opt.access,'private');if(data&&opt.ifMatch!==String(rev))throw Error('ETag mismatch');if(conflicts>0){conflicts--;throw Error('ETag mismatch')}data=buf;rev++}
 }}
 const fn=require('./api/team')
 async function call(cookie,body,status=200){
@@ -50,5 +50,24 @@ async function call(cookie,body,status=200){
  await call('',{...staff,password:pass,op:'login'},401)
  await call(owner,{op:'toggle',id:u.id,disabled:true})
  await call('',reg,401)
+ const batch=[]
+ const count=Number(process.env.TEST_STAFF_COUNT||8)
+ for(let i=0;i<count;i++){
+   const person={name:'테스트 '+i,email:'sample'+i+'@from.co.kr'}
+   const {activation}=await call(owner,{op:'add',...person})
+   batch.push({...person,password:rand(),code:activation})
+ }
+ const first=await Promise.all(batch.map(x=>call('',{op:'activate',...x})))
+ const baseline=rev
+ const sessions=await Promise.all(batch.map(({email,name,password})=>call('',{op:'login',name,email:email.toUpperCase(),password})))
+ assert.equal(rev,baseline)
+ for(const [i,x] of sessions.entries()){
+   for(const cookie of [x.cookie,first[i].cookie]){
+     const user=await call(cookie,load)
+     assert.equal(user.admin,false)
+     assert.deepEqual(user.rows.map(row=>row.name),[batch[i].name])
+   }
+ }
+ console.log("PASS",count,"simultaneous staff activations and logins;",2*count,"isolated sessions")
  console.log('PASS login, identity, registration, cookies, revocation, mock private storage')
 })()

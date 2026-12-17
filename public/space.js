@@ -3,7 +3,7 @@ function map3d(points,goal,choose,hero=false){
  if(!cv)return
  const ctx=cv.getContext('2d'),reduce=matchMedia('(prefers-reduced-motion: reduce)').matches,record=points[0],workMode=!record?.cases,team=!!choose
  let yaw=.38,tilt=.38,drag=null,spots=[],frame,prev=0,running=!reduce,float=0,aim=0,lift=0,offset=0,lean=0
- const names=['최근 대화','이전 대화','그 이전 대화'],color=['#006967','#3957a4','#9d5737']
+ const names=['최근 대화','이전 대화','그 이전 대화'],color=['#006967','#236ba9','#9d5737']
  const segs=Array.from({length:3},(_,i)=>Array.from({length:60},(_,j)=>[Math.sin(j*71+i),Math.cos(j*2.731),Math.sin(j*5.41+i)]))
  function draw(t){
  if(!cv.isConnected)return
@@ -65,21 +65,41 @@ function map3d(points,goal,choose,hero=false){
  ctx.globalAlpha=1
  tags.push({E,hue,i,c,n})
  }
- if(team)for(const person of points.slice(1)){
- let Q=project(pos(person.a));dot(Q,8,'#5655ac22');dot(Q,4,'#555cae','white');spots.push({q:Q,person})
+ if(team){
+ const placed=[P,...tags.map(t=>t.E)]
+ for(const person of points.slice(1)){
+   const exact=project(pos(person.a))
+   let Q=exact
+   for(let j=0;j<120&&placed.some(p=>Math.hypot(p[0]-Q[0],p[1]-Q[1])<23);j++){
+     const radius=27+Math.floor(j/8)*20,angle=j*tau/8-.8
+     Q=[Math.max(12,Math.min(w-12,exact[0]+Math.cos(angle)*radius)),Math.max(14,Math.min(h-14,exact[1]+Math.sin(angle)*radius))]
+   }
+   if(Q!==exact)line(exact,Q,'#7629aa88')
+   placed.push(Q)
+   ctx.save();ctx.translate(Q[0],Q[1]);ctx.rotate(Math.PI/4)
+   ctx.fillStyle='white';ctx.fillRect(-7,-7,14,14)
+   ctx.fillStyle='#7923bc';ctx.fillRect(-5.5,-5.5,11,11);ctx.restore()
+   spots.push({q:Q,person})
+ }
  }
  if(goal&&goal.join()!=a.join()){
  let Q=project(pos(goal));ctx.setLineDash([3,3]);line(P,Q,'#bb5428',1.5);ctx.setLineDash([]);dot(Q,5,'#be5929','white')
  }
  dot(P,16,'#0a766e1c','#006e71');dot(P,8,'white','#007980');dot(P,5,'#006462')
- if(!workMode){let ty=P[1]+34;ctx.fillStyle='#f8fcf9eb';ctx.fillRect(P[0]-40,ty-14,80,21);txt(P[0],ty,a.join('  /  '),'#063440',12)}
+ if(!workMode){
+  const name=team?record.name:'내 위치',ty=Math.min(h-18,P[1]+34)
+  const label=(name.length>9?name.slice(0,8)+'…':name)+'   '+a.join(' / ')
+  ctx.font='600 12px Pretendard, sans-serif'
+  const width=ctx.measureText(label).width+16
+  ctx.fillStyle='#063f43';ctx.fillRect(P[0]-width/2,ty-15,width,23);txt(P[0],ty,label,'#fff',12)
+ }
  for(let {E,hue,i,c,n} of tags){
- const [x,y,k]=E,side=x>cx?1:-1,tx=Math.max(40,Math.min(w-40,x+side*(sm?23:68))),ty=Math.max(22,Math.min(h-25,y+(y<cy?-34:34)))
+ const [x,y,k]=E,side=x>cx?1:-1,tx=Math.max(57,Math.min(w-57,x+side*(sm?23:68))),ty=Math.max(22,Math.min(h-25,y+(y<cy?-34:34)))
  dot(E,15*k,hue+'16',hue+'7f');dot(E,8*k,'white',hue);dot(E,4.8*k,hue)
  line(E,[tx,ty],hue+'a5',.9)
- ctx.fillStyle='#f8fbf9f5';ctx.fillRect(tx-37,ty-12,74,24)
- txt(tx,ty+4,'0'+(i+1)+'   '+(c?n+'개':i===step?'진행 중':'대기'),hue,11)
- spots.push({q:E,i},{q:[tx,ty],i})
+ ctx.fillStyle='#f8fbf9f5';ctx.fillRect(tx-55,ty-12,110,24)
+ txt(tx,ty+4,'대화 0'+(i+1)+'  ·  '+(c?'행동 '+n+'개':i===step?'진행 중':'대기'),hue,11)
+ spots.push({q:E,i},{q:[tx,ty],label:true,i})
  }
  if(running||Math.abs(aim-offset)>.002||Math.abs(lift-lean)>.002)frame=requestAnimationFrame(draw)
  }
@@ -92,7 +112,7 @@ function map3d(points,goal,choose,hero=false){
  cv.onpointerleave=()=>{if(!drag){aim=lift=0;refresh()}}
  cv.onpointerup=e=>{
  if(drag&&Math.hypot(e.clientX-drag[0],e.clientY-drag[1])<7){
- let r=cv.getBoundingClientRect(),dist=p=>Math.hypot(p.q[0]-e.clientX+r.left,p.q[1]-e.clientY+r.top),hit=spots.slice().sort((a,b)=>dist(a)-dist(b))[0]
+ let r=cv.getBoundingClientRect(),dist=p=>Math.hypot(Math.max(0,Math.abs(p.q[0]-e.clientX+r.left)-(p.label?48:0)),p.q[1]-e.clientY+r.top),hit=spots.slice().sort((a,b)=>dist(a)-dist(b))[0]
  if(hit&&dist(hit)<26){if(hit.person)choose(hit.person);else openNode(hit.i)}
  }drag=null}
  cv.onpointercancel=()=>drag=null
