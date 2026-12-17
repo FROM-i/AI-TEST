@@ -93,10 +93,15 @@ async function call(cookie,body,status=200){
    assert.equal(payload.output_config.effort,requests!==1?'high':'xhigh')
    const prompt=payload.system
    assert(prompt.includes('한 문장에 한 가지 생각'))
-   assert(prompt.includes('완벽히 성공해도 원래 문제가 남는 상황'))
-   assert(prompt.includes(requests!==1?'개인에게 답합니다':'대표에게 팀의 다음 업무'))
+   assert(prompt.includes('사용자가 AI의 역할을'))
+   assert(prompt.includes(requests!==1?'개인에게 답합니다':'대표에게 팀의 AI 활용'))
+   const scenes={}
+   if(requests!==1)for(let i=1;i<=3;i++){
+     assert(payload.output_config.format.schema.required.includes('session'+i))
+     scenes['session'+i]={move:'지시 변화 '+i,frame:'목적',steer:i<3?'추가 지시':'',learn:i===1?'판단 변화':''}
+   }
    requests++
-   return Response.json({stop_reason:'end_turn',content:[{type:'thinking'},{type:'text',text:JSON.stringify({pattern:'선택',evidence:'실제 사례',risk:'위험',ask:'질문',check:'확인'})}]})
+   return Response.json({stop_reason:'end_turn',content:[{type:'thinking'},{type:'text',text:JSON.stringify({...scenes,pattern:'선택',evidence:'실제 사례',risk:'위험',ask:'질문',check:'확인'})}]})
  }
  await call(other,ask,403)
  await call(user,{...ask,id:'team'},403)
@@ -146,6 +151,34 @@ async function call(cookie,body,status=200){
  assert((await call(user,load)).rows[0].selfUsed)
  await call(owner,{op:'review',id,cases,rev:2,note:'동일 자료 검토'})
  assert((await call(user,load)).rows[0].claude)
+ const {open,seal}=require('./lib/core')
+ const key=Buffer.from(process.env.DATA_KEY,'hex')
+ const old=open(data,key)
+ const account=old.users.find(u=>u.id===id)
+ delete account.directingUsed
+ account.claude.version='legacy'
+ data=seal(old,key)
+ assert((await call(user,load)).rows[0].awaitingReference)
+ await call(user,own,409)
+ const baselineCases=cases.map(c=>({...c,task:'private baseline '+c.slot}))
+ await call(user,{op:'reference',cases:baselineCases},400)
+ await call(owner,{op:'reference',cases:baselineCases})
+ await call(user,{op:'claudePreview',id:'reference'},403)
+ const ref=await call(owner,{op:'claudePreview',id:'reference'})
+ const job={op:'claudeRun',id:'reference',hash:ref.hash}
+ await call(user,job,403)
+ const result=await call(owner,job)
+ assert.deepEqual(result.benchmark,[3,2,1])
+ assert.equal(result.reference.claude.sessions.length,3)
+ const after=await call(user,load)
+ assert(!after.reference&&!JSON.stringify(after).includes('private baseline'))
+ assert(!after.rows[0].selfUsed)
+ const attempt=await call(user,{op:'claudePreview',id})
+ const finalJob={op:'claudeRun',id,hash:attempt.hash,previous:attempt.previous}
+ await call(user,finalJob)
+ await call(user,finalJob,409)
+ assert(!(await call(owner,{op:'claudePreview',id:'team'})).input.includes('private baseline'))
+ console.log('PASS private supervisor baseline, 3 independent sessions and one legacy retry')
  console.log('PASS staff self-service, one saved run, failed retry, parallel lock and unrestricted supervisor reruns')
  console.log('PASS mock Claude access, redaction, retries, caching and report invalidation')
  console.log('PASS login, identity, registration, cookies, revocation, mock private storage')

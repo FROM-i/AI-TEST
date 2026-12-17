@@ -31,3 +31,11 @@ header,main{width:min(1240px,91%)}header{height:66px}main{padding-top:16px}.work
 .report small{color:#056a69;font-weight:650}
 .report h2{margin:10px 0}
 .report .lesson{padding:0;max-width:850px}
+.refbar,.observation{border-bottom:1px solid var(--line);padding:16px 0;line-height:1.6}
+.observation{display:grid;grid-template-columns:36px 1fr;font-size:18px}
+.observation>b{color:#006b70;font-variant-numeric:tabular-nums}
+.observation details{margin:4px 0 0;border:none}
+.observation summary,.observation details p{font-size:15px;padding:6px 0}
+.compare{max-width:680px;margin-bottom:26px}
+.compare .row{display:grid;grid-template-columns:1.5fr 1fr 1fr;gap:6px;border-bottom:1px solid var(--line);padding:12px 0;font-variant-numeric:tabular-nums}
+.compare small{display:block;margin:12px 0}
