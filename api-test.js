@@ -70,10 +70,12 @@ async function call(cookie,body,status=200){
  }
  console.log("PASS",count,"simultaneous staff activations and logins;",2*count,"isolated sessions")
  const cases=[1,2,3].map(slot=>({task:'업무 '+slot,slot,intent:2,outcome:0,follow:'',complete:true,evidence:{Y1:'기록이 충분한 업무 '+slot},story:{start:batch[0].name,offer:batch[0].email,decision:'결정',result:'결과',limit:'한계'}}))
+ cases[0].context='처음 목적과 달라진 조건'
  const user=sessions[0].cookie
  const id=(await call(user,{op:'submit',cases})).rows[0].id
  await call(user,{op:'claudePreview',id},403)
  const preview=await call(owner,{op:'claudePreview',id})
+ assert(preview.input.includes(cases[0].context))
  assert(!preview.input.includes(batch[0].email)&&!preview.input.includes(batch[0].name))
  const ask={op:'claudeRun',id,hash:preview.hash}
  delete process.env.ANTHROPIC_API_KEY
@@ -85,6 +87,7 @@ async function call(cookie,body,status=200){
    assert.equal(JSON.parse(opts.body).model,'claude-fable-5-2')
    const prompt=JSON.parse(opts.body).system
    assert(prompt.includes('한 문장에 한 가지 생각'))
+   assert(prompt.includes('완벽히 성공해도 원래 문제가 남는 상황'))
    assert(prompt.includes(requests===0?'개인에게 답합니다':'대표에게 팀의 다음 업무'))
    requests++
    return Response.json({stop_reason:'end_turn',content:[{type:'thinking'},{type:'text',text:JSON.stringify({pattern:'선택',evidence:'실제 사례',risk:'위험',ask:'질문',check:'확인'})}]})

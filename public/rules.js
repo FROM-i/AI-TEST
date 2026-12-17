@@ -30,9 +30,19 @@ function org(rows){
  const a=axes.map((_,i)=>done.map(r=>r.a[i]).sort((x,y)=>x-y)[Math.floor((n-1)/2)])
  return {a,g:n===rows.length?grade(a,done.filter(r=>r.strong>=2).length>n/2):'보류',n}
 }
+const contextLens=`먼저 각 업무의 전체 흐름을 읽으세요. 자료의 순서는 업무가 진행된 시간순이라고 가정하지 마세요.
+1. 무엇이 문제였나요? 누가 어떤 상황에서 무엇을 할 수 있어야 했나요? 궁극적인 목적과 이번 단계에서 알아내거나 결정할 일을 나누세요. 처음 요청한 산출물을 곧바로 목적으로 간주하지 마세요.
+2. 문제를 어떻게 풀기로 했나요? 그 방법이 어떤 과정을 거쳐 목적에 도움이 된다고 봤나요? AI가 문제 자체를 다시 보게 했는지, 사람이 처음 정한 해법 안에서만 선택지를 늘렸는지 실제 결정 전후를 비교하세요. 제한된 범위가 합리적인 상황도 살피세요.
+3. 도중에 성공의 기준이 달라졌나요? 새 근거가 생겨 합리적으로 바꾼 경우와, 만들기 쉽고 측정하기 쉬운 것으로 바뀐 경우를 구별하세요. 계획대로 완벽히 성공해도 원래 문제가 남는 상황을 구체적으로 상상해 보세요. 반대로 지금 방법이 충분할 가장 설득력 있는 이유도 검토하세요.
+4. 업무들이 같은 목적을 공유한다는 근거가 있으면 그 연결을 따라가세요. 없으면 별개의 일로 두고 문제를 정의하고 해결하는 방식만 비교하세요. 행동 코드, 단어 빈도, 말투, 대화 길이로 성향을 추측하지 마세요.
+5. 독자가 모르던 사실을 지어내지 말고, 이미 아는 두 사실을 연결해 지금까지 당연하게 여긴 결론이 달라지는 이유를 찾으세요. 이 통찰로 다음에 무엇을 먼저 결정할지가 바뀌어야 합니다. 부분 최적화나 누락 지적에 그치면 한 단계 위의 목적부터 다시 보세요. 앞뒤가 일관되면 무엇 덕분에 일관됐고 어느 조건에서 달라지는지 설명하세요. 근거가 부족하면 결론이 갈리는 핵심 질문 하나만 남기세요.`
+function readContext(x){
+ const v=x.context
+ return typeof v==='string'&&v.trim()&&v.length<=500?{context:v.trim()}:{}
+}
 function readCoach(x){
  const a=x.coach
  if(!a||!['risk','ask','check'].every(k=>typeof a[k]==='string'&&a[k].trim().length>=5&&a[k].length<=240))return {}
  return {coach:{risk:a.risk.trim(),ask:a.ask.trim(),check:a.check.trim()}}
 }
-if(typeof module!=='undefined')module.exports={score,org,codes,grade,fields,readCoach}
+if(typeof module!=='undefined')module.exports={score,org,codes,grade,fields,readCoach,readContext,contextLens}
