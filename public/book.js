@@ -20,9 +20,19 @@ async function request(data){
 async function logout(){try{await request({op:'logout'});location.replace('/')}catch{toast('로그아웃을 완료하지 못했습니다. 다시 시도해 주세요.')}}
 function login(first=false){
  screen='login';replacing=null;state=null;draft=[];step=active=0;$('nav').innerHTML=''
- $('root').innerHTML='<div class="entry"><div class="skyLogin"><small>THE FROM　/　AI WHITEBOOK</small><h1>AI 생활 <mark>백서</mark></h1><p>두 가지 미션으로 알아보는 THE FROM 프렌들의 AI 사용법</p>'+scene()+'</div><form id="entry"><h2>'+(first?'처음 접속하시나요?':'로그인')+'</h2><label>이름<input id="person" autocomplete="name" maxlength="32" required></label><label>사내 메일<input id="mail" type="email" placeholder="name@from.co.kr" autocomplete="username" required></label>'+(first?'<label>일회용 등록 코드<input id="activation" autocomplete="off" required></label>':'')+'<label>'+(first?'새 비밀번호 · 12자 이상':'비밀번호')+'<input id="pw" type="password" autocomplete="'+(first?'new-password':'current-password')+'" minlength="12" maxlength="128" required></label>'+(first?'<label>비밀번호 확인<input id="again" type="password" autocomplete="new-password" required></label>':'')+'<button class="cta" id="enter">'+(first?'비밀번호 설정하고 시작하기':'로그인')+'</button><button type="button" class="link" id="mode">'+(first?'로그인으로 돌아가기':'등록 코드로 처음 시작하기')+'</button><div id="issue" role="alert"></div></form></div>'
- map3d([{a:[6,6,6]}],null,null,true)
- bind('mode',()=>login(!first))
+ const field=(id,label,attr)=>'<input id="'+id+'" aria-label="'+label+'" placeholder="'+label+'" '+attr+' required>'
+ $('root').innerHTML='<div class="cover"><h1><span>THE FROM</span><br>AI 생활백서</h1>'+
+   '<form id="entry"><div role="group" aria-label="로그인 또는 가입">'+
+   '<button type="button" id="signin" aria-pressed="'+!first+'">로그인</button>'+
+   '<button type="button" id="join" aria-pressed="'+first+'">가입</button></div>'+
+   field('person','이름','autocomplete="name" maxlength="32"')+
+   field('mail','사내 이메일','type="email" autocomplete="username"')+
+   (first?field('activation','일회용 등록 코드','autocomplete="off"'):'')+
+   field('pw',first?'새 비밀번호 · 12자 이상':'비밀번호','type="password" autocomplete="'+(first?'new-password':'current-password')+'" minlength="12" maxlength="128"')+
+   (first?field('again','비밀번호 확인','type="password" autocomplete="new-password" maxlength="128"'):'')+
+   '<button id="enter">'+(first?'가입':'로그인')+' →</button><div id="issue" role="alert"></div></form></div>'
+ bind('signin',()=>{if(first)login(false)})
+ bind('join',()=>{if(!first)login(true)})
  $('entry').onsubmit=async e=>{
  e.preventDefault()
  if(first&&$('again').value!==$('pw').value){$('issue').textContent='비밀번호가 서로 다릅니다.';return}
@@ -60,7 +70,7 @@ async function go(n){
 function draw(){
  nav()
  if(page===0){
-   $('root').innerHTML=sheet(steps(),title('THE FROM   /   AI WHITEBOOK','우리는 AI와<br>어떻게 <mark>일하고 있을까?</mark>')+'<p>THE FROM 프렌들이 AI를 쓰는 방법을 모아 서로 배울 수 있는 생활 백서를 만듭니다.</p><p>두 가지 미션에서 평소처럼 AI와 대화하세요. 모두의 참여가 끝나면 각자에게 맞는 지침을 전해 드립니다.</p>'+scene(),release(),'<small>기존 업무 자료는 필요 없어요.</small>'+btn('next',state.profile?'내 결과 보기':state.runs.length?'미션 이어가기':'첫 미션 보기'))
+   $('root').innerHTML=sheet(steps(),title('THE FROM   /   AI WHITEBOOK','우리는 AI와<br>어떻게 <mark>일하고 있을까?</mark>')+'<p>THE FROM 프렌들이 AI를 쓰는 방법을 모아 서로 배울 수 있는 생활 백서를 만듭니다.</p><p><strong><mark>두 미션 모두 평소 업무에서 AI와 대화하는 그대로 진행해 주세요.</mark></strong> 모두의 참여가 끝나면 각자에게 맞는 지침을 전해 드립니다.</p>'+scene(),release(),'<small>기존 업무 자료는 필요 없어요.</small>'+btn('next',state.profile?'내 결과 보기':state.runs.length?'미션 이어가기':'첫 미션 보기'))
    map3d([{a:[6,6,6]}],null,null,true)
    bind('next',()=>go(state.profile?2:1))
  }else if(page===1)mission()
@@ -78,10 +88,10 @@ function mission(){
  else if(state.profile)bar=btn('see','내 결과 보기')
  else if(i===2){op='bookProfile';bar=btn('send','페르소나와 패턴 분석하기')}
  else if(!active){
-   body+=block('어떻게 진행하나요?','AI가 먼저 제안합니다. 평소처럼 대화를 이어가세요. 4~6번 답하면 미션이 자동으로 닫히며, 끝난 대화는 바꿀 수 없습니다.')+block('무엇이 저장되나요?','미션 대화 전체를 암호화해 저장합니다. 본인과 슈퍼바이저가 볼 수 있습니다. 진행과 분석을 위해 대화가 Anthropic API로 전송됩니다. 실명과 기밀 정보는 입력하지 마세요.')+'<label><input type="checkbox" id="agree">대화 저장과 AI 분석에 동의합니다.</label>'
+   body+=block('어떻게 진행하나요?','AI가 먼저 제안합니다. 4~6번 답하면 미션이 자동으로 닫히며, 끝난 대화는 바꿀 수 없습니다.')+block('무엇이 저장되나요?','미션 대화 전체를 암호화해 저장합니다. 본인과 슈퍼바이저가 볼 수 있습니다. 진행과 분석을 위해 대화가 Anthropic API로 전송됩니다. 실명과 기밀 정보는 입력하지 마세요.')+'<div class="practice"><strong><mark>평소 업무에서 AI를 쓰는 방식이 이번 분석의 핵심입니다.</mark></strong>말투도, 요청하는 순서도 평소와 똑같이 해 주세요. 평가를 의식해 문장을 다듬거나 설명을 덧붙일 필요는 없습니다.</div><label><input type="checkbox" id="agree">대화 저장과 AI 분석에 동의합니다.</label>'
    op='bookStart';bar=btn('send','미션 시작하기')
  }else if(r.waiting){op='bookResume';bar='<small>보낸 내용은 저장됐습니다.</small>'+btn('send','응답 다시 받기')}
- else{op='bookTurn';bar='<textarea id="msg" aria-label="내 메시지" maxlength="1600" placeholder="평소처럼 대화하세요."></textarea>'+btn('send','보내기 ↑')}
+ else{op='bookTurn';bar='<textarea id="msg" aria-label="내 메시지" maxlength="1600" placeholder="평소 업무에서 AI에게 말하듯 입력하세요."></textarea>'+btn('send','보내기 ↑')}
  $('root').innerHTML=sheet(steps(),body,release(),bar)
  bind('reload',()=>go(1));bind('see',()=>go(2))
  bind('send',async()=>{

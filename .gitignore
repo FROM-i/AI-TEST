@@ -3,3 +3,6 @@ node_modules/
 .env*
 *.log
 public/font.woff2
+
+public/archivo.woff2
+public/archivo-license.txt

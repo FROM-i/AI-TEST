@@ -27,6 +27,7 @@ process.env.ANTHROPIC_API_KEY='fake'
 let ready=true,broken=false,calls=0
 global.fetch=async(url,opt)=>{
  const payload=JSON.parse(opt.body),schema=payload.output_config.format.schema
+ assert.equal(payload.output_config.effort,schema.properties.ready?'medium':'high')
  calls++
  if(broken)return new Response(null,{status:529})
  function fake(s){return s.properties?Object.fromEntries(Object.entries(s.properties).map(([k,v])=>[k,fake(v)])):s.enum?4:s.type==='boolean'?ready:'관찰 예시'}
