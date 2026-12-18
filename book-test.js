@@ -32,12 +32,20 @@ global.fetch=async(url,opt)=>{
  if(broken)return new Response(null,{status:529})
  function fake(s){return s.properties?Object.fromEntries(Object.entries(s.properties).map(([k,v])=>[k,fake(v)])):s.enum?s.enum.at(-1):s.type==='boolean'?ready:'관찰 예시'}
  const answer=fake(schema)
+ if(answer.transfer){
+   answer.first.before=answer.second.before=3
+   answer.first.after=answer.second.after=6
+   answer.transfer='지침 전용 단서'
+   assert(!payload.messages[0].content.includes('전사패턴'))
+ }
  if(answer.one){
+   assert(!payload.messages[0].content.includes('지침 전용 단서'))
    answer.three.level=-1
    answer.one.reason='원문에만 있는 소재'
    assert(payload.messages[0].content.includes('대화 기록'))
  }
  if(answer.A){
+   assert(payload.messages[0].content.includes('지침 전용 단서'))
    assert(!payload.messages[0].content.includes('대화 기록'))
    assert(!payload.messages[0].content.includes('원문에만 있는 소재'))
    assert.deepEqual(schema.properties.A.properties.axis.enum,[1,2])
@@ -76,7 +84,7 @@ global.fetch=async(url,opt)=>{
        d=tasks.find(x=>x.http===200)
      }
      while(!d.runs[index].closed)d=await run(c,'Turn',turn())
-     assert.equal(d.runs[index].n,index?6:4)
+     assert.equal(d.runs[index].n,index?9:6)
      assert.equal(d.runs[index].messages.filter(x=>x.role==='event').length,1)
      await run(c,'Turn',turn(),409)
    }
@@ -88,11 +96,15 @@ global.fetch=async(url,opt)=>{
  await run(owner,'Publish',{},409)
  await run(owner,'Reset',{confirm:'초기화',published:0},409)
  await run(user,'Analyze',{step:0},403)
- for(let step=0;step<4;step++)await run(owner,'Analyze',{step})
+ for(let step=0;step<6;step++)await run(owner,'Analyze',{step})
  await run(owner,'Analyze',{step:3},409)
  assert(!(await run(user,'Load')).final)
  await run(owner,'Publish')
  const result=await run(user,'Load')
+ assert(!JSON.stringify(result).includes('지침 전용 단서'))
+ const {verifiedContext}=require('./lib/book')
+ const invalid={before:3,after:2}
+ assert(!verifiedContext({first:invalid,second:invalid},result).흐름)
  assert.equal(result.final.grade.band,'S')
  assert(result.final.guide.D.action&&!result.rows)
  assert.equal(result.final.grade.coverage,2)
@@ -107,7 +119,7 @@ global.fetch=async(url,opt)=>{
  await run(owner,'Revise',revision)
  await run(owner,'Reset',reset,409)
  assert.deepEqual((await run(user,'Load')).final,result.final)
- for(let step=0;step<4;step++)await run(owner,'Analyze',{step,round:1})
+ for(let step=0;step<6;step++)await run(owner,'Analyze',{step,round:1})
  assert.deepEqual((await run(user,'Load')).final,result.final)
  await run(owner,'Publish',{round:1})
  assert.equal((await run(user,'Load')).final.direction[0],'수정')
@@ -123,7 +135,7 @@ global.fetch=async(url,opt)=>{
  await run(owner,'Define',{direction},409)
  await run(owner,'Define',{round:2,direction})
  await run(owner,'Analyze',{step:0},409)
- for(let step=0;step<4;step++)await run(owner,'Analyze',{round:2,step})
+ for(let step=0;step<6;step++)await run(owner,'Analyze',{round:2,step})
  await run(owner,'Publish',{},409)
  await run(owner,'Reset',{round:2,confirm:'초기화',published:0})
  assert((await single(owner,{op:'add',name:'신규',email:'new@from.co.kr'})).activation)

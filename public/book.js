@@ -96,7 +96,7 @@ function mission(){
  else if(state.profile)bar=btn('see','내 결과 보기')
  else if(i===2){op='bookProfile';bar=btn('send','페르소나와 패턴 분석하기')}
  else if(!active){
-   body+=block('어떻게 진행하나요?','AI가 먼저 제안합니다. 4~6번 답하면 미션이 자동으로 닫히며, 끝난 대화는 바꿀 수 없습니다.')+block('무엇이 저장되나요?','미션 대화 전체를 암호화해 저장합니다. 본인과 슈퍼바이저가 볼 수 있습니다. 진행과 분석을 위해 대화가 Anthropic API로 전송됩니다. 실명과 기밀 정보는 입력하지 마세요.')+'<div class="practice"><strong><mark>평소 업무에서 AI를 쓰는 방식이 이번 분석의 핵심입니다.</mark></strong>말투도, 요청하는 순서도 평소와 똑같이 해 주세요. 평가를 의식해 문장을 다듬거나 설명을 덧붙일 필요는 없습니다.</div><label><input type="checkbox" id="agree">대화 저장과 AI 분석에 동의합니다.</label>'
+   body+=block('어떻게 진행하나요?','AI가 먼저 제안합니다. 6~9번 답하면 미션이 자동으로 닫히며, 끝난 대화는 바꿀 수 없습니다.')+block('무엇이 저장되나요?','대화에서 경험과 지식을 어떻게 활용하는지 살펴 맞춤 지침에 반영합니다. 대화 전체를 암호화해 저장합니다. 본인과 슈퍼바이저가 볼 수 있습니다. 진행과 분석을 위해 대화가 Anthropic API로 전송됩니다. 실명과 기밀 정보는 입력하지 마세요.')+'<div class="practice"><strong><mark>평소 업무에서 AI를 쓰는 방식이 이번 분석의 핵심입니다.</mark></strong>말투도, 요청하는 순서도 평소와 똑같이 해 주세요. 평가를 의식해 문장을 다듬거나 설명을 덧붙일 필요는 없습니다.</div><label><input type="checkbox" id="agree">대화 저장과 AI 분석에 동의합니다.</label>'
    op='bookStart';bar=btn('send','미션 시작하기')
  }else if(r.waiting){op='bookResume';bar='<small>보낸 내용은 저장됐습니다.</small>'+btn('send','응답 다시 받기')}
  else{op='bookTurn';bar='<textarea id="msg" aria-label="내 메시지" maxlength="1600" placeholder="평소 업무에서 AI에게 말하듯 입력하세요."></textarea>'+btn('send','보내기 ↑')}
@@ -191,15 +191,17 @@ async function manage(data){
  }catch(e){if($('modal').open)alert(e.message);else toast(e.message)}
 }
 function analysisProgress(b,rows,running){
- const total=b.ids.length,step=b.step,grading=step<total
+ const total=b.ids.length,step=b.step,phases=b.phases||2,grading=step<total
+ const observing=phases===3&&!grading&&step<2*total
  const name=rows.find(r=>r.id===b.ids[step%total])?.name
  const stage=(label,count,current)=>'<div class="phase '+(current?'current':'')+'"><div class="row"><b>'+label+'</b><small>'+count+' / '+total+'명 완료</small></div></div>'
  const status=b.done?(b.published?'개인별 결과를 공개했습니다.':'모든 지침을 작성했습니다. 결과를 검토한 뒤 공개하세요.'):
-   running?spinner((name?name+'님의 ':'')+(grading?'두 미션을 회사의 세 가지 AI 활용 방향과 비교하고 있어요.':'AI 사용 패턴과 거리 분석을 바탕으로 맞춤 지침 네 가지를 작성하고 있어요.')):
-   (step?'저장된 단계부터 이어갈 수 있습니다.':'거리 분석을 마치면 개인별 지침을 작성합니다.')
- return caption('통합 분석 진행',Math.round(100*step/(2*total))+'% 완료')+
+   running?spinner((name?name+'님의 ':'')+(grading?'두 미션을 회사의 세 가지 AI 활용 방향과 비교하고 있어요.':observing?'두 대화에서 경험과 지식을 어떻게 활용했는지 살펴보고 있어요.':'AI 사용 패턴과 거리 분석을 바탕으로 맞춤 지침 네 가지를 작성하고 있어요.')):
+   (step?'저장된 단계부터 이어갈 수 있습니다.':'거리 등급을 먼저 정합니다. 경험과 지식을 활용한 방식은 맞춤 지침에만 반영합니다.')
+ return caption('통합 분석 진행',Math.round(100*step/(phases*total))+'% 완료')+
    stage('01　회사 방향과의 거리 분석',Math.min(step,total),running&&grading)+
-   stage('02　개인별 생활 지침 작성',Math.max(0,step-total),running&&!grading&&!b.done)+
+   (phases===3?stage('02　경험과 지식의 활용 방식',Math.min(total,Math.max(0,step-total)),running&&observing):'')+
+   stage('0'+phases+'　개인별 생활 지침 작성',Math.max(0,step-(phases-1)*total),running&&!grading&&!observing&&!b.done)+
    '<div class="phaseStatus" aria-live="polite">'+status+'</div>'+
    (running?'<small>화면을 벗어나면 현재 요청까지만 진행됩니다.</small>':'')
 }
@@ -285,7 +287,7 @@ function admin(){
    }catch(e){if(g===generation)toast(e.message)}
  },12000)
  bind('analyze',async()=>{
-   if(!confirm('남은 Claude API 요청은 '+(2*total-b.step)+'건입니다. 유료 분석을 진행할까요?'))return
+   if(!confirm('남은 Claude API 요청은 '+((b.phases||2)*total-b.step)+'건입니다. 유료 분석을 진행할까요?'))return
    $('analyze').parentElement.remove()
    try{
      while(!b.done&&g===generation){
@@ -293,10 +295,11 @@ function admin(){
        const result=await request({op:'bookAnalyze',round,step:b.step})
        if(g!==generation)return
        if(result.step!==b.step+1||result.id!==b.ids[b.step%total])throw Error('분석 진행 상태를 다시 확인합니다.')
+       const graded=b.step<total
        b.step=result.step
        b.done=result.done
        if(result.guide)b.guides[result.id]=result.guide
-       else{
+       else if(graded){
          b.grades[result.id]=result.grade
          const band=result.grade.band
          const group=list.filter(x=>b.grades[x.id]?.band===band)
