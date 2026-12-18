@@ -1,6 +1,6 @@
 const {source,generate}=require('../lib/claude')
 const { get, put, head } = require('@vercel/blob')
-const { run, seal, open, ready:referenceReady, promote, canAnalyze } = require('../lib/core')
+const { pilot, current, run, seal, open, ready:referenceReady, promote, canAnalyze } = require('../lib/core')
 const { auth, fresh } = require('../lib/auth')
 const path = 'team/direction-v4.bin'
 const tag = value => String(value || '').trim().replace(/^W\//, '').replace(/^"([^"]+)"$/, '$1')
@@ -21,7 +21,7 @@ module.exports = async(req,res) => {
   const { DATA_KEY,BLOB_READ_WRITE_TOKEN,VERCEL_ENV }=process.env
   if(!process.env.SUPERVISOR_NAME||!process.env.SUPERVISOR_EMAIL?.endsWith('@from.co.kr')||VERCEL_ENV==='preview'||!BLOB_READ_WRITE_TOKEN||!/^[0-9a-f]{64}$/.test(DATA_KEY))
     return res.status(503).json({error:'운영 환경 설정을 확인하세요.'})
-  if(req.method!=='POST'||req.headers['content-type']!=='application/json'||req.headers.origin!=='https://'+req.headers.host||!req.body||JSON.stringify(req.body).length>68000)
+  if(req.method!=='POST'||req.headers['content-type']!=='application/json'||req.headers.origin!=='https://'+req.headers.host||!req.body||JSON.stringify(req.body).length>90000)
     return res.status(403).json({error:'잘못된 요청입니다.'})
   const key=Buffer.from(DATA_KEY,'hex')
   const sid=(req.headers.cookie||'').match(/(?:^|;\s*)__Host-from=([a-f0-9]{64}|s1\.[a-f0-9]{32}\.\d{13}\.[a-f0-9]{64})(?:;|$)/)?.[1]
@@ -71,11 +71,11 @@ module.exports = async(req,res) => {
             result={...run(db,{op:'load'},result.user),write:true}
           }
         }else{
-          if(!src.team&&target!==db.reference&&target.pendingCases&&!referenceReady(db))return res.status(409).json({error:'새 제출 내용은 저장했습니다. 대표의 새 기준 평가가 끝나면 분석할 수 있습니다.'})
+          if(!src.team&&target!==db.reference&&target.pendingCases&&!current(target.pendingCases)&&!referenceReady(db))return res.status(409).json({error:'새 제출 내용은 저장했습니다. 대표의 새 기준 평가가 끝나면 분석할 수 있습니다.'})
           if(!admin&&!canAnalyze(db,target))return res.status(409).json({error:'다시 분석할 수 있는 1회를 사용했습니다. 새로고침하면 결과를 볼 수 있습니다.'})
           if(target.busy?.until>Date.now())return res.status(409).json({error:'이미 분석 중입니다. 잠시 후 새로고침해 주세요.'})
           const ready=!!process.env.ANTHROPIC_API_KEY?.trim()
-          if(req.body.op==='claudePreview')return res.status(200).json({input:src.input,hash:src.hash,count:src.count,works:src.works,ready,previous})
+          if(req.body.op==='claudePreview')return res.status(200).json({input:!db.releasedAt&&!pilot(db,result.user)?undefined:src.input,hash:src.hash,count:src.count,works:src.works,ready,previous})
           if(req.body.hash!==src.hash)return res.status(409).json({error:'기록이 달라졌습니다. 전송 내용을 다시 확인하세요.'})
           // An explicit rerun must name the report shown in the user's preview.
           if((req.body.previous??0)!==previous){

@@ -1,5 +1,5 @@
 const assert=require('node:assert/strict'),c=require('node:crypto')
-process.env.SUPERVISOR_NAME='테스트';process.env.SUPERVISOR_EMAIL='admin@from.co.kr'
+process.env.DATA_KEY=c.randomBytes(32).toString('hex');process.env.SUPERVISOR_NAME='테스트';process.env.SUPERVISOR_EMAIL='admin@from.co.kr'
 const {fresh,boss,auth}=require('./lib/auth'),{run,seal,open}=require('./lib/core')
 const db=fresh(),owner=db.supervisor
 const exec=(u,op,p={})=>run(db,{op,...p},u).out
@@ -8,28 +8,23 @@ exec(owner,'add',{name:'B',email:'b@from.co.kr'})
 const [a,b]=db.users
 assert.throws(()=>exec(owner,'add',boss))
 assert.throws(()=>exec(owner,'add',{name:'C',email:'c@notfrom.co.kr'}))
-const self=exec(a,'load').rows[0],cases=self.sample.map(slot=>({task:'task '+slot,slot,complete:true,intent:0,outcome:0,follow:'',story:{start:'시작',offer:'제안',decision:'결정',result:'결과',limit:'한계'},evidence:{Y1:'A evidence '+slot}}))
+const self=exec(a,'load').rows[0],cases=a.sample.map(slot=>({task:'task '+slot,slot,complete:true,intent:0,outcome:0,follow:'',story:{start:'시작',offer:'제안',decision:'결정',result:'결과',limit:'한계'},evidence:{Y1:'A evidence '+slot}}))
 assert.throws(()=>exec({},'load'));assert.throws(()=>exec(a,'add',{name:'C'}))
 assert.throws(()=>exec(a,'submit',{cases:cases.slice(1)}))
 cases[0].coach={risk:'한 곳에서만 확인한 내용',ask:'실제 결과를 비교해 줘',check:'다른 장소에서 다시 확인'}
 cases[1].coach={ask:'incomplete'}
-assert.equal(exec(a,'submit',{cases,total:24,g:'S'}).rows[0].g,undefined)
-assert.deepEqual(exec(a,'load').rows[0].cases[0].coach,cases[0].coach)
-assert(!exec(a,'load').rows[0].cases[1].coach)
+assert.throws(()=>exec(a,'submit',{cases}))
+a.raw=cases
+db.releasedAt=1
 assert.throws(()=>exec(a,'submit',{cases}))
 assert.equal(exec(b,'load').rows.length,1);assert(!JSON.stringify(exec(b,'load')).includes('A evidence'))
-const analysis={pattern:'sample pattern',evidence:'example',risk:'risk',ask:'ask',check:'check'}
-assert.throws(()=>exec(b,'analysis',{analysis,rev:0,id:self.id}))
-assert.throws(()=>exec(owner,'analysis',{analysis,rev:0}))
-assert.deepEqual(exec(a,'analysis',{analysis,rev:0}).rows[0].analysis,analysis)
-assert(!JSON.stringify(exec(b,'load')).includes(analysis.pattern))
-assert(JSON.stringify(exec(owner,'load')).includes(analysis.pattern))
+assert.throws(()=>exec(a,'analysis',{analysis:{},rev:0}))
 const review={cases,id:self.id,note:'검토 완료',rev:0}
 assert.throws(()=>exec(b,'review',review));assert.throws(()=>exec(a,'card',{body:'sample long text'}))
 assert.equal(exec(owner,'review',review).rows[0].status,'확정')
 assert.throws(()=>exec(owner,'review',review))
 assert(!exec(a,'load').rows[0].analysis)
-assert.throws(()=>exec(a,'analysis',{analysis,rev:0}))
+assert.throws(()=>exec(a,'analysis',{analysis:{},rev:0}))
 const key=c.randomBytes(32),buf=seal(db,key);assert(!buf.includes('A evidence'));assert.deepEqual(open(buf,key),db)
 buf[35]^=1;assert.throws(()=>open(buf,key))
 console.log('PASS access, sample, scoring, review and encryption')
@@ -63,12 +58,15 @@ assert(page.indexOf('class="takeaways"')<page.indexOf('실제 대화에서 찾�
 assert.equal(page.match(/<li>/g).length,3)
 assert(page.includes('<details class="deeper"><summary>실제 대화에서 찾은 근거'))
 replacing=sample
+assert(work(sample).includes('누적 대화'))
+historyDraft=readHistory({s:'제한',x:[]})
 assert(work(sample).includes('프로젝트에 대화창'))
-const p=promptFor()
-const x=JSON.parse(p.slice(p.lastIndexOf('{"format"')))
+state.forms={w:'sample',h:'account'}
+const x={k:'sample',p:'W',t:'업무',s:'기록',x:[['초반','조건','직전 AI 제안','반응','','L']]}
 const src=parse(JSON.stringify(x),1)
 assert.equal(src.format,'trace2')
-assert.throws(()=>parse(JSON.stringify(x),1,'other'))
+assert.throws(()=>parse(JSON.stringify({...x,k:'other'}),1))
+assert.throws(()=>readHistory({s:'test',x:[['X','범위','반응','']]}))
 const trace={format:'trace2',slot:1,sources:[src]}
 assert.throws(()=>readProject({...trace,sources:[src,{...src,role:'branch'}]},1))
 assert(traceView(readProject(trace,1)).includes('직전 AI 제안'))

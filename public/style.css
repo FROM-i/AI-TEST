@@ -90,3 +90,8 @@ header,main{width:min(1240px,91%)}header{height:66px}main{padding-top:16px}.work
 blockquote{border-left:2px solid #148480;padding:4px 16px;margin:14px 0;font-size:17px;font-weight:620;color:#075b59}
 .traceLink{display:block;text-align:left;max-width:100%;font-size:15px;white-space:normal}
 .reading{padding:12px 0}
+.round{margin:24px 0 14px;padding:22px 0;border-block:1px solid var(--line)}
+.round p{margin:4px 0 0;font-size:15px}
+.round .ghost{padding:12px 18px}
+#hist{min-height:160px}
+#histHint{font-size:15px;margin:10px 0}

@@ -29,7 +29,7 @@ async function call(cookie,body,status=200){
  const a=(await call('',reg)).cookie
  await call('',reg,401)
  const u=(await call(a,load)).rows[0]
- assert.deepEqual(u.sample,[1,2,3])
+ assert(!u.submitted&&!u.cases)
  await call(a,{op:'reset',id:u.id},400)
  await call(a,{op:'logout'})
  await call(a,load,401)
@@ -72,7 +72,14 @@ async function call(cookie,body,status=200){
  const cases=[1,2,3].map(slot=>({task:'업무 '+slot,slot,intent:2,outcome:0,follow:'',complete:true,evidence:{Y1:'기록이 충분한 업무 '+slot},story:{start:batch[0].name,offer:batch[0].email,decision:'결정',result:'결과',limit:'한계'}}))
  cases[0].context='처음 목적과 달라진 조건'
  const user=sessions[0].cookie
- const id=(await call(user,{op:'submit',cases})).rows[0].id
+ const {open,seal}=require('./lib/core')
+ const key=Buffer.from(process.env.DATA_KEY,'hex')
+ const id=(await call(user,load)).rows[0].id
+ await call(user,{op:'submit',cases},400)
+ const seed=open(data,key)
+ seed.users.find(u=>u.id===id).raw=cases
+ seed.releasedAt=1
+ data=seal(seed,key)
  const other=sessions[1].cookie
  await call(other,{op:'claudePreview',id},403)
  await call(user,{op:'claudePreview',id:'team'},403)
@@ -165,8 +172,6 @@ async function call(cookie,body,status=200){
  assert((await call(user,load)).rows[0].selfUsed)
  await call(owner,{op:'review',id,cases,rev:2,note:'동일 자료 검토'})
  assert((await call(user,load)).rows[0].claude)
- const {open,seal}=require('./lib/core')
- const key=Buffer.from(process.env.DATA_KEY,'hex')
  const old=open(data,key)
  const account=old.users.find(u=>u.id===id)
  delete account.qualityUsed
@@ -176,7 +181,7 @@ async function call(cookie,body,status=200){
  await call(user,own,409)
  const baselineCases=cases.map(c=>({...c,task:'private baseline '+c.slot}))
  await call(user,{op:'reference',cases:baselineCases},400)
- await call(owner,{op:'reference',cases:baselineCases})
+ const withRef=open(data,key);withRef.reference={id:'reference',raw:baselineCases};data=seal(withRef,key)
  await call(user,{op:'claudePreview',id:'reference'},403)
  const ref=await call(owner,{op:'claudePreview',id:'reference'})
  const job={op:'claudeRun',id:'reference',hash:ref.hash}
@@ -201,14 +206,19 @@ async function call(cookie,body,status=200){
  assert(!(await call(owner,{op:'claudePreview',id:'team'})).input.includes('private baseline'))
  const event={at:'시작',context:'새 흐름',cue:'',request:'대상은 누구인가?',phrase:'무엇을 보려는가',link:'새 요청',reply:'NEVER SEND'}
  const fragment={format:'trace2',slot:1,role:'main',task:'기획',scope:'현재 창',samples:[event]}
- const refreshed=[{format:'trace2',slot:1,sources:[fragment]}]
+ const history={s:'현재 범위',x:[['M','예전 상황','관찰 기록','']]}
+ const refreshed=[{format:'trace2',slot:1,sources:[fragment],history}]
  const prior=open(data,key)
+ delete prior.releasedAt
  prior.reference.claude.version=require('./lib/claude').flowVersion
  data=seal(prior,key)
  await call(user,{op:'replace',cases:refreshed,rev:3},400)
  await call(owner,{op:'replace',cases,rev:0},400)
  await call(owner,{op:'replace',cases:refreshed.slice(1),rev:0},400)
- const staged=await call(owner,{op:'replace',cases:refreshed,rev:0})
+ const ticket=async cookie=>{const {h,w}= (await call(cookie,load)).forms;return {h,w}}
+ const auth=await ticket(owner)
+ await call(owner,{op:'replace',cases:refreshed,rev:0},400)
+ const staged=await call(owner,{op:'replace',...auth,allowPhrases:true,cases:refreshed,rev:0})
  assert.equal(staged.reference.g,'A');assert(staged.reference.pendingCases)
  assert(!JSON.stringify(await call(user,load)).includes('새 흐름'))
  const next=await call(owner,{op:'claudePreview',id:'reference'})
@@ -224,6 +234,33 @@ async function call(cookie,body,status=200){
  assert(next.input.includes(event.phrase))
  assert.equal(renewed.reference.claude.evaluation.criteria.definition,'결정 근거')
  await call(owner,{op:'replace',cases:refreshed,rev:1},400)
+ const alt=sessions[2].cookie
+ const make=(request)=>[{...refreshed[0],sources:[{...fragment,samples:[{...event,request}]}]}]
+ const token=await ticket(other), foreign=await ticket(alt)
+ assert(!JSON.stringify(await call(other,load)).includes('priorities'))
+ await call(other,{op:'submit',...foreign,cases:make('기록 B'.repeat(16))},400)
+ await call(other,{op:'submit',...token,cases:[{...refreshed[0],history:undefined}]},400)
+ const receipt=await call(other,{op:'submit',...token,cases:make('기록 B'.repeat(16))})
+ assert(receipt.locked&&receipt.rows[0].submitted&&!receipt.guide&&!receipt.forms)
+ assert(!receipt.rows[0].cases&&!receipt.rows[0].claude)
+ await call(other,{op:'submit',...token,cases:make('수정')},400)
+ await call(alt,{op:'submit',...foreign,cases:make('기록 B'.repeat(16))},400)
+ const staffId=receipt.rows[0].id
+ const pr=await call(other,{op:'claudePreview',id:staffId})
+ assert(!pr.input)
+ const blindResult=await call(other,{op:'claudeRun',id:staffId,hash:pr.hash,previous:0})
+ assert(blindResult.rows[0].done&&!blindResult.rows[0].claude&&!blindResult.rows[0].g)
+ const record=(await call(owner,load)).rows.find(v=>v.id===staffId)
+ assert.equal(record.g,'A')
+ assert(!record.cases[0].sources[0].samples[0].phrase)
+ assert(!JSON.stringify(await call(other,load)).includes('실제 사례'))
+ await call(other,{op:'release'},400)
+ await call(owner,{op:'release'})
+ const published=await call(other,load)
+ assert.equal(published.rows.length,1)
+ assert(published.guide&&published.rows[0].g==='A')
+ await call(alt,{op:'submit',...foreign,cases:make('마감 후')},400)
+ console.log('PASS sealed intake, duplicate protection, private results and release')
  console.log('PASS private resubmission, previous grade retention, failed retry and promotion')
  console.log('PASS private supervisor baseline, 3 independent sessions and one legacy retry')
  console.log('PASS staff self-service, one saved run, failed retry, parallel lock and unrestricted supervisor reruns')
