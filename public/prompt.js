@@ -24,7 +24,7 @@ function localThreads(data){
    }
    const samples=[]
    for(const n of nodes.values()){
-     if(n.role!=='user'||!n.text||/이 창에 실제로 보이는 업무 대화|flow1|trace2|업무 한 건의 흐름을 복원/.test(n.text))continue
+     if(n.role!=='user'||!n.text||/Protocol B7|이 창에 실제로 보이는 업무 대화|flow1|trace2|업무 한 건의 흐름을 복원/.test(n.text))continue
      const prev=nodes.get(n.parent),prior=nodes.get(prev?.parent)
      samples.push({분기:children.get(n.parent)>1,앞선요청:prior?.role==='user'?prior.text.slice(0,240):'',직전제안:prev?.role==='assistant'?prev.text.slice(0,480):'',요청:n.text.slice(0,600)})
    }

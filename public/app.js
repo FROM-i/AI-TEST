@@ -181,9 +181,9 @@ function wireArchive(role){
 function work(){
  if(!historyDraft)return historyPage()
  const sources=draft[0]?.sources||[]
- return '<div class="intake"><small class="cap">AI DIRECTING　 /　 '+'02　/　02</small><h1>최근 업무 대화를 열어 주세요.</h1><p>최근 업무 대화 하나로 시작하세요. 진행 중인 일도 괜찮아요.</p><section class="desk" id="instruction"><div><small>02　업무 대화</small><h2>'+(sources.length?'다른 대화도 담을까요?':'주로 쓰는 AI를 열어 주세요.')+'</h2>'+
- (sources.length?'<p>이대로 제출해도 됩니다. 다른 대화를 더하면 비슷한 상황에서 다른 선택을 했는지도 살펴볼 수 있어요.</p><label>어떤 대화인가요?<select id="role">'+Object.entries(sourceNames).slice(1).map(([k,v])=>'<option value="'+k+'">'+v+'</option>').join('')+'</select></label>':'<p>가장 최근에 일을 맡긴 대화창에서 안내문을 마지막에 붙여넣고 실행하세요.</p>')+
- '<button class="cta" id="copy">안내문 복사하기　⧉</button><details><summary>프로젝트에 대화창이 많다면?</summary><p>가장 최근에 사용한 업무 창 하나면 됩니다. 전체 과정을 찾거나 여러 창을 합칠 필요는 없어요.</p><p>다른 갈래도 담고 싶다면 첫 답을 붙여넣은 뒤 ‘다른 갈래’를 선택하세요. 새 안내문을 해당 창에 붙여넣으세요. 갈래끼리는 순서가 있다고 가정하지 않습니다.</p></details></div>'+
+ return '<div class="intake"><small class="cap">AI DIRECTING　 /　 '+'02　/　02</small><h1>최근 업무 대화를 열어 주세요.</h1><p>진행 중인 일도 괜찮아요. 누적 기록이 부족하면 서로 다른 업무 대화를 두 개 이상 담아 주세요.</p><section class="desk" id="instruction"><div><small>02　업무 대화</small><h2>'+(sources.length?'다른 대화도 담을까요?':'주로 쓰는 AI를 열어 주세요.')+'</h2>'+
+ (sources.length?'<p>다른 업무 대화를 더하면 상황에 따라 AI를 쓰는 방식이 어떻게 달라지는지 비교할 수 있어요. 독립된 근거가 부족하면 등급은 보류합니다.</p><label>어떤 대화인가요?<select id="role">'+Object.entries(sourceNames).slice(1).map(([k,v])=>'<option value="'+k+'">'+v+'</option>').join('')+'</select></label>':'<p>가장 최근에 일을 맡긴 대화창에서 안내문을 마지막에 붙여넣고 실행하세요.</p>')+
+ '<button class="cta" id="copy">안내문 복사하기　⧉</button><details><summary>프로젝트에 대화창이 많다면?</summary><p>가장 최근에 일한 창에서 시작하세요. 전체 과정을 찾거나 여러 창을 합칠 필요는 없어요.</p><p>다른 갈래도 담고 싶다면 첫 답을 붙여넣은 뒤 ‘다른 갈래’를 선택하세요. 새 안내문을 해당 창에 붙여넣으세요. 갈래끼리는 순서가 있다고 가정하지 않습니다.</p></details></div>'+
  '<div class="response"><small>AI 답변</small><p>AI가 방금 만든 코드 전체를 복사해 주세요. 코드 상자가 보이면 상자의 복사 버튼을 누르세요.</p><textarea id="answer" aria-label="AI 요약" placeholder="여기에 요약을 붙여넣어 주세요."></textarea><p class="error" id="hint" role="status"></p><small>대화 전체나 개인정보는 넣지 마세요. 핵심 구절은 제출 전에 제외할 수 있어요. 새로고침하면 작성 중인 내용이 사라집니다.</small></div></section>'+
  archiveUI()+'<div id="picked">'+sources.map((s,i)=>'<div class="sourceRow">'+sourceView(s,i)+'<button class="link" data-drop="'+i+'">빼기</button></div>').join('')+'</div><div class="row"><small>'+(sources.length?'요약 '+sources.length+'개 · 제출 전까지 이 브라우저에만 있습니다.':'')+'</small><button class="cta" id="next" '+(sources.length?'':'disabled')+'>제출 전 확인　→</button></div></div>'
 }
@@ -229,7 +229,7 @@ const axisKeys=['frame','steer','learn']
 const gradeName=g=>!g?'평가 전':g==='보류'?'판단 보류':g+'등급'
 function evaluationView(e){
  if(!e)return ''
- return '<div class="judgement"><p>'+esc(e.reason)+'</p>'+(e.basis?'<p>'+esc(e.basis.effect)+'</p>':'')+(e.counter?'<h3>다른 해석</h3><p>'+esc(e.counter)+'</p>':'')+'<h3>판단 범위</h3><p>'+esc(e.boundary)+'</p>'+(e.criteria?'<h3>업무 조건을 고려한 판단</h3><p>'+esc(e.fairness)+'</p><details><summary>다섯 가지 판단 근거</summary>'+Object.values(e.criteria).map((v,i)=>'<p><b>'+(e.basis?(state.guide?.priorities?.[i]?.[0]||'판단 근거 '+(i+1)):['문제 정의','AI 활용','사고의 전환과 확장','판단과 통제','사고의 발전'][i])+'</b><br>'+esc(v)+'</p>').join('')+'</details>':'')+'<details><summary>세 축의 등급과 이유</summary>'+axisKeys.map((k,i)=>'<p><b>'+axes[i]+' · '+gradeName(e.axisGrades[k].grade)+'</b><br>'+esc(e.axisGrades[k].why)+'</p>').join('')+'</details></div>'
+ return '<div class="judgement"><p>'+esc(e.reason)+'</p>'+(e.basis?.effect?'<p>'+esc(e.basis.effect)+'</p>':'')+(e.counter?'<h3>다른 해석</h3><p>'+esc(e.counter)+'</p>':'')+'<h3>판단 범위</h3><p>'+esc(e.boundary)+'</p>'+(e.criteria?'<h3>업무 조건을 고려한 판단</h3><p>'+esc(e.fairness)+'</p><details><summary>다섯 가지 판단 근거</summary>'+Object.values(e.criteria).map((v,i)=>'<p><b>'+(e.basis?(state.guide?.priorities?.[i]?.[0]||'판단 근거 '+(i+1)):['문제 정의','AI 활용','사고의 전환과 확장','판단과 통제','사고의 발전'][i])+'</b><br>'+esc(v)+'</p>').join('')+'</details>':'')+'<details><summary>세 축의 등급과 이유</summary>'+axisKeys.map((k,i)=>'<p><b>'+axes[i]+' · '+gradeName(e.axisGrades[k].grade)+'</b><br>'+esc(e.axisGrades[k].why)+'</p>').join('')+'</details></div>'
 }
 function colleagues(r){return state.rows.filter(u=>u!==r&&!u.disabled&&u.cases&&u.a&&!u.a.includes('보류'))}
 function panel(r,team=false){
@@ -271,10 +271,12 @@ function report(id,raw){
  return '<section class="report"><small>CLAUDE　 /　 FABLE 5.2'+(!team&&row?.legacy?'　·　이전 평가':'')+'</small><h2>'+title+'</h2>'+body+action+'</section>'
 }
 function showAnalysis(a,team,sessions,row){
- const points=[['발견',a.risk],['다음 시도',a.ask],['알 수 있는 것',a.check]]
+ const points=a.mode?[['발견',a.risk],...(a.mode==='experiment'?[['바꿔볼 방식',a.ask],['계속 쓸 기준',a.check]]:[])] : [['발견',a.risk],['다음 시도',a.ask],['알 수 있는 것',a.check]]
  const nodes=row?.cases?.[0]?.sources?displayNodes(row):[]
  const scenes=sessions?sessions.map((s,i)=>s.reading?'<div class="reading"><p>'+esc(s.reading)+'</p>'+nodes.filter(n=>s.anchors.includes(n.key)).map(traceButton).join('')+'</div>':'<div class="observation"><b>0'+(i+1)+'</b><div>'+esc(s.move)+'<details><summary>자세히 보기</summary>'+(s.problem?[['처음 문제',s.problem],['업무의 제약과 재량',s.opportunity],['처음 상황',s.usual],['확인 범위',s.possible]].map(([k,v])=>'<p><b>'+k+'</b>　'+esc(v)+'</p>').join(''):'')+axisKeys.map((k,j)=>'<p><b>'+axes[j]+'</b>　'+esc(s[k]||'기록만으로 판단하기 어려워요.')+'</p>').join('')+'</details></div></div>').join(''):''
- return '<ul class="takeaways">'+points.map(([label,value])=>'<li><b>'+label+'</b><span>'+esc(value)+'</span></li>').join('')+'</ul><details class="deeper"><summary>'+(team?'팀의 공통점과 차이':'실제 대화에서 찾은 근거')+'</summary><div class="lesson">'+scenes+'<p>'+esc(a.evidence)+'</p></div></details>'
+ const cross=a.mode?'<div class="lesson">'+[['함께 보니 달라진 점',a.evidence],['누적 기록과 대조한 결과',a.history],['가장 눈에 띈 사례를 빼면',a.resilience],['다른 업무에 적용하면',a.transfer?.join(' ')]].filter(x=>x[1]).map(([title,t])=>'<p><b>'+title+'</b><br>'+esc(t)+'</p>').join('')+'</div>':''
+ const sources=a.coverage?'<details class="deeper"><summary>자료별 검토 내용</summary>'+Object.entries(a.coverage).map(([k,t])=>'<p><b>'+esc(({W:'업무 대화 ',H:'누적 기록 ',T:'참여자 '})[k[0]]+k.slice(1))+'</b>　'+esc(t)+'</p>').join('')+scenes+'</details>':''
+ return (a.mode==='limited'?'<p>서로 다른 업무나 참여자를 비교할 근거가 부족해 등급을 보류했어요.</p>':'')+'<ul class="takeaways">'+points.map(([label,value])=>'<li><b>'+label+'</b><span>'+esc(value)+'</span></li>').join('')+'</ul>'+(cross?'<details class="deeper"><summary>어떻게 판단했나요?</summary>'+cross+'</details>':'')+sources+(a.mode?'':'<details class="deeper"><summary>'+(team?'팀의 공통점과 차이':'실제 대화에서 찾은 근거')+'</summary><div class="lesson">'+scenes+'<p>'+esc(a.evidence)+'</p></div></details>')
 }
 function referencePage(){
  const ref=state.reference
@@ -298,15 +300,20 @@ function wireClaude(id){
  const v=await request({op:'claudePreview',id})
  if(current!==state||!button.isConnected)return
  const modal=$('modal')
- modal.innerHTML='<h2>Claude Fable 5.2</h2><p>'+v.count+'명의 요약을 Anthropic API로 보냅니다.</p>'+(v.input?'<textarea readonly aria-label="전송할 기록">'+esc(JSON.stringify(JSON.parse(v.input),null,2))+'</textarea>':'<p>제출한 자료로 분석합니다. 결과는 전체 마감 후 공개됩니다.</p>')+'<p id="progress">'+(v.ready?(v.previous?'새 해석이 기존 해석을 대체합니다. ':'')+(state.admin?'실행하면 API 사용료가 발생합니다.':'새 해석을 저장하면 1회를 사용합니다. Claude가 등급을 결정합니다. 회사 API 사용료가 발생합니다.'):(state.admin?'Vercel에 ANTHROPIC_API_KEY를 등록하고 재배포하세요.':'현재 분석을 사용할 수 없습니다.'))+'</p><div class="row"><button id="dismiss">닫기</button>'+(v.ready?'<button class="cta" id="runClaude">전송하고 분석</button>':'')+'</div>'
+ modal.innerHTML='<h2>Claude Fable 5.2</h2><p>'+v.count+'명의 자료를 Claude가 세 단계로 검토합니다. 남은 유료 호출은 '+(3-v.step)+'회입니다. '+(v.limited?'자료가 한 건이라 등급은 보류하고 관찰한 내용만 안내합니다. ':'')+'분석이 끝날 때까지 이 페이지를 열어 두세요.</p>'+(v.input?'<textarea readonly aria-label="전송할 기록">'+esc(JSON.stringify(JSON.parse(v.input),null,2))+'</textarea>':'<p>제출한 자료로 분석합니다. 결과는 전체 마감 후 공개됩니다.</p>')+'<p id="progress">'+(v.ready?(v.previous?'새 해석이 기존 해석을 대체합니다. ':'')+(state.admin?'실행하면 API 사용료가 발생합니다.':'새 해석을 저장하면 1회를 사용합니다. Claude가 등급을 결정합니다. 회사 API 사용료가 발생합니다.'):(state.admin?'Vercel에 ANTHROPIC_API_KEY를 등록하고 재배포하세요.':'현재 분석을 사용할 수 없습니다.'))+'</p><div class="row"><button id="dismiss">닫기</button>'+(v.ready?'<button class="cta" id="runClaude">전송하고 분석</button>':'')+'</div>'
  modal.showModal()
  bind('dismiss',()=>modal.close())
  bind('runClaude',async()=>{
  const run=$('runClaude'),progress=$('progress')
  run.disabled=true;button.disabled=true
- progress.textContent='세부 기록을 비교하고 있습니다. 창을 닫아도 요청은 계속됩니다.'
+ let step=v.step,data
  try{
- const data=await request({op:'claudeRun',id,hash:v.hash,previous:v.previous})
+ do{
+   progress.textContent=['1 / 3　누적 기록과 업무 대화를 함께 읽고 있어요.','2 / 3　특정 사례에 따라 해석이 달라지는지 살펴보고 있어요.','3 / 3　두 분석을 대조해 등급과 해설을 정리하고 있어요.'][step]
+   data=await request({op:'claudeRun',id,hash:v.hash,previous:v.previous,step})
+   if(data.nextStage!==step+1)break
+   step=data.nextStage
+ }while(state===current&&step<3)
  if(state!==current)return
  if(run.isConnected)modal.close()
  state=data;render()
@@ -344,7 +351,7 @@ function team(){
 function shared(){
  if(!state.guide)return ''
  const {priorities,rubric}=state.guide
- return '<div class="rule"><details><summary>등급은 어떻게 정하나요?</summary><p>Claude가 같은 상황에서 AI에 익숙한 동료가 할 법한 요청과 실제 요청을 비교합니다. 비교 예시는 가정이며 사용자 통계가 아닙니다. AI 답의 정답 여부나 최종 작업물은 채점하지 않습니다. 대화 밖에서 한 일은 추측하지 않습니다. 먼저 업무의 제약과 선택할 여지를 확인합니다. 아래 비중은 판단의 우선순위이며 합산 점수가 아닙니다.</p>'+priorities.map(([n,w,q])=>'<p><b>'+n+' '+w+'%</b>　'+q+'</p>').join('')+Object.entries(rubric).map(([k,v])=>'<p><b>'+k+'</b>　'+esc(v)+'</p>').join('')+'<p>팀 평가는 검토가 끝난 사례만 사용합니다. 이 결과는 제출 기록에 대한 해석이며 인사평가에 사용하지 않습니다.</p></details><h2 class="tools">함께 쓰는 업무 방법</h2>'+state.cards.map(t=>'<p class="pre rule">'+esc(t)+'</p>').join('')+(state.admin?'<textarea id="card" placeholder="전 직원에게 공개할 방법과 확인 기준을 익명으로 작성하세요."></textarea><button class="ghost" id="publish">전사에 공유</button>':'')+'</div>'}
+ return '<div class="rule"><details><summary>등급은 어떻게 정하나요?</summary><p>Claude가 누적 기록과 업무 대화를 함께 읽고, 주요 사례를 빼도 같은 해석이 가능한지 따로 검토합니다. 독립된 근거가 부족하면 등급을 보류합니다. 같은 상황에서 AI에 익숙한 동료가 할 법한 요청과 실제 요청을 비교합니다. 비교 예시는 가정이며 사용자 통계가 아닙니다. AI 답의 정답 여부나 최종 작업물은 채점하지 않습니다. 대화 밖에서 한 일은 추측하지 않습니다. 먼저 업무의 제약과 선택할 여지를 확인합니다. 아래 비중은 판단의 우선순위이며 합산 점수가 아닙니다.</p>'+priorities.map(([n,w,q])=>'<p><b>'+n+' '+w+'%</b>　'+q+'</p>').join('')+Object.entries(rubric).map(([k,v])=>'<p><b>'+k+'</b>　'+esc(v)+'</p>').join('')+'<p>팀 평가는 검토가 끝난 사례만 사용합니다. 이 결과는 제출 기록에 대한 해석이며 인사평가에 사용하지 않습니다.</p></details><h2 class="tools">함께 쓰는 업무 방법</h2>'+state.cards.map(t=>'<p class="pre rule">'+esc(t)+'</p>').join('')+(state.admin?'<textarea id="card" placeholder="전 직원에게 공개할 방법과 확인 기준을 익명으로 작성하세요."></textarea><button class="ghost" id="publish">전사에 공유</button>':'')+'</div>'}
 function render(){
  if(state.admin)state.rows.forEach((u,i)=>{u.displayName??=u.name;u.name=blind?'사례 '+(i+1):u.displayName})
  let r=state.admin&&screen==='work'?{name:'슈퍼바이저',sample:[1,2,3]}:state.rows[active]

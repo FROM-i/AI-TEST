@@ -9,9 +9,21 @@ require.cache[require.resolve('@vercel/blob')]={exports:{
 }}
 const fn=require('./api/team')
 async function call(cookie,body,status=200){
+ if(body.op!=='claudeRun'||body.step!==undefined)return single(cookie,body,status)
+ let step=0
+ for(;;){
+   const response=await single(cookie,{...body,step},[200,status])
+   if(response.nextStage===undefined){assert.equal(response.http,status);return response}
+   assert.equal(response.nextStage,++step)
+   assert(step<=2)
+   assert.deepEqual(Object.keys(response).sort(),['cookie','http','nextStage'])
+ }
+}
+async function single(cookie,body,status=200){
+ let http=200
  let value,issued
- await fn({headers:{host:'test.local',origin:'https://test.local','content-type':'application/json',cookie},method:'POST',body},{setHeader(k,v){if(k==='Set-Cookie')issued=v},status(n){assert.equal(n,status);return this},json(v){value=v}})
- return {...value,cookie:issued}
+ await fn({headers:{host:'test.local',origin:'https://test.local','content-type':'application/json',cookie},method:'POST',body},{setHeader(k,v){if(k==='Set-Cookie')issued=v},status(n){http=n;assert([status].flat().includes(n),n+" expected "+status);return this},json(v){value=v}})
+ return {...value,cookie:issued,http}
 }
 ;(async()=>{
  const load={op:'load'}
@@ -102,7 +114,7 @@ async function call(cookie,body,status=200){
  delete process.env.ANTHROPIC_API_KEY
  await call(owner,ask,503)
  process.env.ANTHROPIC_API_KEY='mock'
- let requests=0
+ let requests=0,scans=0,audits=0,omitted
  global.fetch=async(url,opts)=>{
    assert.equal(url,'https://api.anthropic.com/v1/messages')
    const payload=JSON.parse(opts.body)
@@ -112,13 +124,30 @@ async function call(cookie,body,status=200){
    const prompt=payload.system
    assert(prompt.includes('한 문장에 한 가지 생각'))
    assert(prompt.includes('정답, 오류, 완성품'))
+   const input=JSON.parse(payload.messages[0].content)
+   const send=a=>Response.json({stop_reason:'end_turn',content:[{type:'text',text:JSON.stringify(a)}]})
+   const required=payload.output_config.format.schema.required
+   if(required.includes('coverage')){
+     scans++
+     assert(!input.대표기준)
+     const ids=Object.keys(input)
+     omitted=ids.at(-1)
+     return send({coverage:Object.fromEntries(ids.map(k=>[k,'자료별 해석'])),hypothesis:'FIRST_ONLY',alternative:'다른 관점',contrast:'차이',omit:[omitted]})
+   }
+   if(required.includes('independent')){
+     audits++
+     assert(!input[omitted]&&!input.대표기준&&!JSON.stringify(input).includes('FIRST_ONLY'))
+     return send({independent:'독립 해석',challenge:'검토',missing:'한계',transfer:'적용'})
+   }
+   assert.equal(input.첫검토.hypothesis,'FIRST_ONLY')
+   assert.equal(input.독립검토.independent,'독립 해석')
+   assert(!required.includes('application'))
    assert(prompt.includes(requests!==1?'개인에게 답합니다':'대표에게 팀의 AI 활용'))
    assert(prompt.includes('행동 횟수, 점수 합산'))
    const scenes={verdict:requests===1?'보류':'A',counter:'반대 근거',reason:'01에서 전제 검증',boundary:'판단 범위',styles:{frame:'목적부터 설정',steer:'실행 위임',learn:'기준 유지'},axisGrades:{frame:{grade:'A',why:'목표'},steer:{grade:'B',why:'선택'},learn:{grade:'보류',why:'미확인'}}}
    assert(prompt.includes('실측 평균이 아닙니다')&&prompt.includes('다른 사람의 대화에 그대로'))
    scenes.fairness='업무 조건'
    scenes.criteria=Object.fromEntries(['definition','leverage','selection','expansion','control'].map(k=>[k,'근거']))
-   const input=JSON.parse(payload.messages[0].content)
    if(input.대표기준){
      assert.deepEqual(input.대표기준,{frame:'목적부터 설정',steer:'실행 위임',learn:'기준 유지'})
      assert(!payload.messages[0].content.includes('private baseline'))
@@ -126,14 +155,16 @@ async function call(cookie,body,status=200){
      assert(prompt.includes('대표는 정답이나 상한선이 아닙니다'))
      scenes.relative={axis:'steer',insight:'두 대화에서 AI가 맡은 일을 바꿨어요.'}
    }
-   const records=(input.개인||input[0]).업무
+   const records=Object.entries(input.자료).filter(([k])=>k.startsWith('W')).map(([,v])=>v)
    if(requests!==1)for(let i=1;i<=records.length;i++){
      assert(payload.output_config.format.schema.required.includes('session'+i))
-     scenes['session'+i]={anchors:[records[i-1].표본?'1-1':String(i)],connections:[],reading:'흐름 '+i}
+     scenes['session'+i]={anchors:[records[i-1].장면?'1-1':String(i)],connections:[],reading:'흐름 '+i}
    }
-   scenes.application={anchor:scenes.session1?.anchors[0],neutral:'일반적 요청',effect:'맥락에 따른 차이',factor:'definition',judgment:'결정 근거',reason:scenes.reason,verdict:scenes.verdict,ask:'질문'}
+   const limited=requests===1
+   if(limited)for(const v of Object.values(scenes.axisGrades))v.grade='보류'
+   Object.assign(scenes,{support:Object.keys(input.자료),mode:limited?'limited':'experiment',history:'누적 비교',resilience:'제외 후 판단',transfer:limited?[]:Object.keys(input.자료).slice(0,2).map(source=>({source,change:source+'에서의 변화'})),ask:limited?'':'질문'})
    requests++
-   return Response.json({stop_reason:'end_turn',content:[{type:'thinking'},{type:'text',text:JSON.stringify({...scenes,pattern:'선택',evidence:'실제 사례',risk:'위험',check:'확인'})}]})
+   return Response.json({stop_reason:'end_turn',content:[{type:'thinking'},{type:'text',text:JSON.stringify({...scenes,pattern:'선택',evidence:'실제 사례',risk:'위험',check:limited?'':'확인'})}]})
  }
  await call(other,ask,403)
  await call(user,{...ask,id:'team'},403)
@@ -141,7 +172,7 @@ async function call(cookie,body,status=200){
  conflicts=1
  await call(owner,ask)
  await call(owner,ask)
- assert.equal(requests,1)
+ assert.equal(requests,1);assert.equal(scans,1);assert.equal(audits,1)
  assert.equal((await call(user,load)).rows[0].claude.answer.ask,'질문')
  assert(!JSON.stringify(await call(sessions[1].cookie,load)).includes('실제 사례'))
  await call(owner,{op:'review',id,cases,rev:0,note:'첫 검토'})
@@ -258,10 +289,26 @@ async function call(cookie,body,status=200){
    mutate(a);item.text=JSON.stringify(a)
    return Response.json(body)
  }
- global.fetch=withAnswer(a=>{a.application.anchor='99-99'})
- assert((await call(owner,freshJob,502)).error.includes('ANCHOR'))
- global.fetch=withAnswer(a=>{a.session1.anchors=[];a.criteria.control='';a.application.neutral='';a.axisGrades.learn.why=''})
- const renewed=await call(owner,freshJob)
+ global.fetch=good
+ const firstStage=await call(owner,{...freshJob,step:0})
+ assert.equal(firstStage.nextStage,1)
+ await call(owner,{...freshJob,step:0},409)
+ const replay=await call(owner,{op:'claudePreview',id:'reference'})
+ assert.equal(replay.step,1)
+ assert(!JSON.stringify(await call(owner,load)).includes('FIRST_ONLY'))
+ const secondStage=await call(owner,{...freshJob,step:1})
+ assert.equal(secondStage.nextStage,2)
+ const finish={...freshJob,step:2},beforeRetry=[scans,audits]
+ global.fetch=withAnswer(a=>{a.support=['W1']})
+ assert((await call(owner,finish,502)).error.includes('UNSUPPORTED'))
+ global.fetch=withAnswer(a=>{a.support=['W1','H99']})
+ assert((await call(owner,finish,502)).error.includes('ANCHOR'))
+ global.fetch=withAnswer(a=>{a.transfer[1]=a.transfer[0]})
+ assert((await call(owner,finish,502)).error.includes('APPLICATION'))
+ global.fetch=withAnswer(a=>{a.criteria.control='';a.axisGrades.learn.why=''})
+ const renewed=await call(owner,finish)
+ assert.deepEqual(beforeRetry,[scans,audits])
+ console.log('PASS isolated audit, stage replay protection, single-source rejection and checkpoint recovery')
  global.fetch=good
  assert.equal(renewed.reference.claude.evaluation.criteria.control,'미확인')
  console.log('PASS provider diagnostics, privacy, evidence validation and retry')
@@ -269,7 +316,7 @@ async function call(cookie,body,status=200){
  assert.equal(renewed.reference.cases[0].format,'trace2')
  assert.equal(renewed.reference.claude.sessions[0].anchors[0],'1-1')
  assert(next.input.includes(event.phrase))
- assert.equal(renewed.reference.claude.evaluation.criteria.definition,'결정 근거')
+ assert.equal(renewed.reference.claude.evaluation.criteria.definition,'근거')
  await call(owner,{op:'replace',cases:refreshed,rev:1},400)
  const alt=sessions[2].cookie
  const make=(request)=>[{...refreshed[0],sources:[{...fragment,samples:[{...event,request}]}]}]

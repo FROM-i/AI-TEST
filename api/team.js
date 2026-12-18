@@ -82,12 +82,17 @@ module.exports = async(req,res) => {
           return res.status(403).json({error:'본인이 제출한 업무만 분석할 수 있습니다.'})
         const src=source(db,req.body.id),target=src.target
         const previous=target.claude?.at||0
+        const parts=target.inProgress?.hash===src.hash&&target.inProgress.previous===previous?target.inProgress.parts:[]
         if(job){
           if(target.busy?.id!==job)return res.status(409).json({error:'분석 요청이 변경됐습니다. 새로고침해 주세요.'})
           delete target.busy
           if(failure)result={write:true,status:502,out:{error:failure}}
           else if(generated.hash!==src.hash)result={write:true,status:409,out:{error:'분석 중 자료가 변경됐습니다. 다시 확인해 주세요.'}}
-          else{
+          else if(generated.part){
+            target.inProgress={hash:src.hash,previous,parts:[...parts,generated.part]}
+            result={write:true,out:{nextStage:parts.length+1}}
+          }else{
+            delete target.inProgress
             const replacement=!!target.pendingCases
             if(!src.team)promote(target)
             target.claude=generated
@@ -102,16 +107,17 @@ module.exports = async(req,res) => {
           const expiry=sid.startsWith('s1.')?Number(sid.split('.')[2]):result.user.session?.expiry
           if(expiry<=Date.now()+210000)return res.status(401).json({error:'분석 전에 다시 로그인해 주세요.'})
           const ready=!!process.env.ANTHROPIC_API_KEY?.trim()
-          if(req.body.op==='claudePreview')return res.status(200).json({input:!db.releasedAt&&!pilot(db,result.user)?undefined:src.input,hash:src.hash,count:src.count,works:src.works,ready,previous})
+          if(req.body.op==='claudePreview')return res.status(200).json({input:!db.releasedAt&&!pilot(db,result.user)?undefined:src.input,hash:src.hash,count:src.count,works:src.works,ready,previous,limited:Object.keys(src.material).length===1,step:parts.length})
           if(req.body.hash!==src.hash)return res.status(409).json({error:'기록이 달라졌습니다. 전송 내용을 다시 확인하세요.'})
           // An explicit rerun must name the report shown in the user's preview.
           if((req.body.previous??0)!==previous){
             if(target.claude?.hash===src.hash)return res.status(200).json(run(db,{op:'load'},result.user).out)
             return res.status(409).json({error:'이전 결과가 변경됐습니다. 새로고침해 주세요.'})
           }
+          if(req.body.step!==parts.length)return res.status(409).json({error:'분석 단계가 바뀌었습니다. 화면을 새로고침한 뒤 이어서 진행해 주세요.'})
           if(!ready)return res.status(503).json({error:'분석 설정을 확인해 주세요.'})
           target.busy={id:require('node:crypto').randomUUID(),until:Date.now()+210000}
-          start=src
+          start={...src,parts}
           result={write:true}
         }
       }else if(result.user)result=run(db,req.body,result.user)
@@ -140,7 +146,7 @@ module.exports = async(req,res) => {
       // Only the request that committed this lease may make a paid call.
       if(start){
         job=start.target.busy.id
-        try{generated=await generate(start)}catch(e){
+        try{generated=await generate(start,start.parts)}catch(e){
           failure=analysisError(e,job)
 
         }
