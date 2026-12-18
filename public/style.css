@@ -393,3 +393,13 @@ body:has(#activation){gap:32px;--v:5svh}
 .resetAnalysis{margin-top:28px;border-top:1px solid var(--line)}
 .resetAnalysis summary,.resetAnalysis button{color:#a2331e}
 .resetAnalysis input{max-width:240px}
+.replyStatus{display:flex;align-items:center;gap:10px;min-height:44px;color:var(--sub);font-size:14px}
+.replyStatus i{flex:none;width:18px;height:18px;border:2px solid var(--accent);border-right-color:var(--ink);border-radius:50%;animation:replySpin .85s linear infinite}
+.missionEnd{display:grid;gap:6px;padding:12px 0}
+.missionEnd strong{font-size:18px}
+.missionEnd small{font-size:14px}
+.missionEnd .replyStatus{min-height:28px}
+.newReply,.missionEnd{animation:replyEnter .3s ease-out}
+@keyframes replySpin{to{transform:rotate(360deg)}}
+@keyframes replyEnter{from{opacity:0;transform:translateY(5px)}}
+@media(prefers-reduced-motion:reduce){.replyStatus i,.newReply,.missionEnd{animation:none}}

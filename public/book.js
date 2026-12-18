@@ -80,12 +80,20 @@ function draw(){
    bind('next',()=>go(state.profile?0:1))
  }else admin()
 }
+const pendingReply='AI가 대화를 이어가기 위해 준비하고 있어요.'
+const pendingProfile='두 대화에서 AI 사용 패턴을 분석하고 있어요.'
+const spinner=message=>'<div class="replyStatus" role="status"><i aria-hidden="true"></i>'+esc(message)+'</div>'
+function showLatest(){
+ const el=document.querySelector('.editor')
+ el.scrollTop=el.scrollHeight
+ if(innerWidth<=900)el.querySelector('.inlineActions')?.scrollIntoView({block:'nearest'})
+}
 function mission(){
  const r=state.runs.at(-1),active=r&&!r.closed,i=state.runs.filter(x=>x.closed).length,m=state.missions[i]
  let body=m?title('MISSION   /   0'+(i+1)+' OF 02',esc(m.title))+'<p class="brief">'+esc(m.brief)+'</p>':title('COMPLETE','두 미션을 마쳤습니다.')
  let bar='',op=''
  if(active)body+=chat(r)
- if(state.busy||working)bar='<small>응답을 기다리고 있습니다.</small>'+btn('reload','진행 상태 확인')
+ if(state.busy||working)bar=spinner(i===2?pendingProfile:pendingReply)+btn('reload','진행 상태 확인')
  else if(state.profile)bar=btn('see','내 결과 보기')
  else if(i===2){op='bookProfile';bar=btn('send','페르소나와 패턴 분석하기')}
  else if(!active){
@@ -102,18 +110,33 @@ function mission(){
    if(op==='bookTurn'&&!text.trim())return toast('메시지를 입력하세요.')
    const g=generation
    const input={op,rev:state.rev,index:i,agree:$('agree')?.checked,text}
-   working=true;$('send').disabled=true;$('send').textContent=op==='bookProfile'?'분석 중…':'저장 중…'
-   if($('msg')){$('msg').disabled=true;$('send').textContent='생각 중…'}
+   working=true
+   const actions=$('send').closest('.inlineActions')
+   if(op==='bookTurn')actions.insertAdjacentHTML('beforebegin',chat({messages:[{role:'user',text:text.trim()}]}))
+   actions.innerHTML=spinner(op==='bookProfile'?pendingProfile:op==='bookStart'?'미션을 준비하고 있어요.':pendingReply)
+   showLatest()
    try{
      let data=await request(input)
-     if(data.runs[1]?.closed&&!data.profile){
-       if(g===generation)$('root').innerHTML=sheet(steps(),title('COMPLETE','두 미션을 마쳤습니다.')+'<p>두 대화를 함께 읽고 페르소나와 사용 패턴을 정리하고 있습니다.</p>',release())
-       data=await request({op:'bookProfile',rev:data.rev})
+     const closed=active&&!!data.runs[i]?.closed
+     const final=closed&&i===1
+     if(closed&&g===generation){
+       const next=final?spinner(pendingProfile):'<small>두 번째 미션으로 이동합니다.</small>'
+       actions.innerHTML='<div class="missionEnd" role="status"><strong><mark>이번 미션은 종료되었습니다.</mark></strong>'+next+'</div>'
+       showLatest()
      }
+     const hold=closed&&g===generation?new Promise(resolve=>setTimeout(resolve,2200)):null
+     if(final&&!data.profile)data=await request({op:'bookProfile',rev:data.rev})
+     await hold
      working=false
      if(g!==generation){if(page<3)go(page);return}
      state=data;if(data.profile)page=2
-     draw();if(!data.runs.at(-1)?.closed)$('msg')?.focus()
+     if(closed||data.profile)scrollTo(0,0)
+     draw()
+     if(!data.runs.at(-1)?.closed){
+       const last=document.querySelector('.paper .inlineActions')?.previousElementSibling
+       if(last?.classList.contains('ai'))last.classList.add('newReply')
+       $('msg')?.focus({preventScroll:true})
+     }
    }catch(e){
      working=false
      if(g===generation){await go(1);if($('msg')&&text&&state.rev===input.rev)$('msg').value=text}
@@ -121,7 +144,7 @@ function mission(){
    }
  })
  if($('msg'))$('msg').onkeydown=e=>{if(!e.isComposing&&e.key==='Enter'&&!e.shiftKey&&matchMedia('(pointer:fine)').matches){e.preventDefault();$('send').click()}}
- if(active){const el=document.querySelector('.editor');el.scrollTop=el.scrollHeight;if(innerWidth<901)$('send')?.scrollIntoView({block:'nearest'})}
+ if(active)showLatest()
 }
 function report(d){
  const p=d.profile,f=d.final
