@@ -108,7 +108,6 @@ canvas{width:100%;height:clamp(300px,40vh,480px);display:block;touch-action:pan-
 .peer{color:#7150aa}
 .stat{display:grid;grid-template-columns:repeat(3,1fr);margin:16px 0 0}
 .stat b{display:block;font-size:20px}
-#detail{margin-top:24px;width:100%}
 .report{padding:clamp(24px,2.5vw,40px)}
 .report>h2{font-size:clamp(24px,2.1vw,32px);margin:16px 0;line-height:1.38}
 .report>small{display:block}
@@ -266,7 +265,7 @@ main:has(>.workspace){width:100%;max-width:none;margin:0;padding:20px 24px}
 .amount strong{font-size:32px;letter-spacing:-.045em;line-height:1}
 .actionbar small{font-size:12px;color:var(--sub)}
 .actionbar .meter{display:block;margin-top:6px}
-.actionbar .cta,.workspace #previewClaude,.workspace #replace,.workspace #detail{position:static;flex:none;margin:0 0 0 auto;min-width:100px;border-radius:0;font-size:14px;min-height:44px}
+.actionbar .cta,.workspace #previewClaude,.workspace #replace,.workspace #detail{position:static;width:auto;flex:none;margin:0 0 0 auto;min-width:100px;border-radius:0;font-size:14px;min-height:44px}
 .actionbar .cta:disabled{background:var(--soft);color:var(--sub);opacity:1}
 @media(max-width:1270px){
  .workspace{grid-template-columns:244px minmax(0,1fr) 300px}
@@ -311,4 +310,12 @@ main:has(>.workspace){width:100%;max-width:none;margin:0;padding:20px 24px}
  .flow button{flex:1}
  .actionbar{flex-wrap:wrap}
  .actionbar small{max-width:40%}
+}
+@media(max-width:1060px){
+ #nav .account small{display:none}
+ .actionbar>small{min-width:0;flex:1}
+}
+@media(max-width:480px){
+ .actionbar>small{max-width:none}
+ .actionbar .cta,.workspace #previewClaude,.workspace #replace,.workspace #detail{padding-inline:12px}
 }
