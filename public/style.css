@@ -420,3 +420,10 @@ body:has(#activation){gap:32px;--v:5svh}
 .tip details summary,.revise summary{font-weight:650}
 .tip details p{font-size:14px;font-weight:450}
 .revise{margin:20px 0;padding:0 0 0 12px;border-left:3px solid var(--accent)}
+.practiceTip h4{font-size:13px;color:var(--sub);margin:18px 0 4px}
+.practiceTip p{font-size:15px;font-weight:450;margin:4px 0 10px;line-height:1.75}
+.practiceTip mark{font-weight:650}
+.practiceTip details{margin-top:16px;background:#f7f7f4;padding:0 16px;border:0}
+.practiceTip details summary{padding:12px 0}
+.practiceTip details[open]{padding-bottom:12px}
+.practiceTip details p:last-child{font-weight:620}

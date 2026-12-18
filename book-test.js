@@ -107,6 +107,10 @@ global.fetch=async(url,opt)=>{
  assert(!verifiedContext({first:invalid,second:invalid},result).흐름)
  assert.equal(result.final.grade.band,'S')
  assert(result.final.guide.D.action&&!result.rows)
+ for(const key of 'ABCD'){
+   const tip=result.final.guide[key]
+   assert(tip.thinking&&tip.directing&&tip.why&&tip.when&&tip.action&&tip.check)
+ }
  assert.equal(result.final.grade.coverage,2)
  assert.equal(result.final.grade.parts[2].band,'미확인')
  const snap=await run(owner,'Admin')

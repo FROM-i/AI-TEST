@@ -167,6 +167,9 @@ function distancePanel(a,direction){
 }
 function tip(k,v){
  const linked=v.axis?'　/　방향 0'+v.axis:''
+ if(v.thinking&&v.directing)return '<article class="tip practiceTip"><small>지침 '+k+linked+'</small><h3>'+esc(v.title)+'</h3><p>'+esc(v.why)+'</p>'+
+   '<h4>더 키워 볼 관점</h4><p>'+esc(v.thinking)+'</p><h4>디렉팅에 적용하면</h4><p><mark>'+esc(v.directing)+'</mark></p>'+
+   '<details><summary>실무 예시 보기</summary><p>'+esc(v.when)+'</p><p>'+esc(v.action)+'</p><p>'+esc(v.check)+'</p></details></article>'
  return '<article class="tip"><small>지침 '+k+linked+'</small><h3>'+esc(v.title||v.when)+'</h3>'+
    (v.title?'<div>'+esc(v.when)+'</div>':'')+'<p><mark>'+esc(v.action)+'</mark></p><details><summary>왜 이 방법인가요?</summary><p>'+esc(v.why)+'</p>'+block('이런 변화가 생기면 유용합니다',v.check)+'</details></article>'
 }
