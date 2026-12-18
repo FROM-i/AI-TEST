@@ -228,6 +228,8 @@ function admin(){
  }else{
    if(!b.published)bar=b.busy?'':b.done?btn('publish','전원에게 개인 결과 공개'):btn('analyze',b.step?'분석 이어가기':'통합 분석 시작')
    body=title('DIRECTION',b.published?'2차 공개 완료':'통합 분석')+b.direction.map((x,i)=>block('방향 0'+(i+1),x)).join('')+'<section id="progress">'+analysisProgress(b,rows,b.busy)+'</section>'+controls(bar)+explain+scaleInfo
+   if(b.failure&&!b.busy)body+='<p class="error">마지막 요청이 중단됐습니다. 완료한 단계는 저장됐습니다. ['+esc(b.failure)+']</p>'
+   if(b.warnings&&!b.published)body+='<p class="dirHint">공개 전 검토가 필요한 표현이 있습니다. '+list.filter(u=>b.warnings[u.id]).map(u=>esc(u.name)+' · '+esc(b.warnings[u.id].join(', '))).join(' / ')+'</p>'
    if(b.prior)body+='<p>새 결과를 공개하기 전까지 구성원에게는 이전에 공개한 결과가 보입니다.</p>'
    if(b.done)body+='<details class="revise"><summary>방향 수정 및 재분석</summary>'+directionForm(b.direction)+'<p>같은 참여자의 두 대화를 다시 사용합니다. 새 분석을 준비하면 미공개 초안은 교체됩니다. 이미 공개한 결과는 새 결과를 공개할 때까지 유지됩니다.</p>'+btn('revise','새 분석 준비')+'</details>'
    body+='<div id="groups">'
@@ -272,7 +274,7 @@ function admin(){
  })
  bind('revise',()=>confirm('이 명단으로 새 분석을 준비할까요? 유료 호출은 통합 분석 시작을 눌러야 진행됩니다.')&&action({op:'bookRevise',published:b.published||0,direction:[1,2,3].map(i=>$('dir'+i).value)}))
  bind('define',()=>confirm('현재 참여자와 세 방향으로 분석을 준비할까요? 분석이 끝날 때까지 변경할 수 없습니다.')&&action({op:'bookDefine',direction:[1,2,3].map(i=>$('dir'+i).value)}))
- bind('publish',()=>confirm('모든 참여자가 각자 본인의 거리 등급과 지침을 확인할 수 있게 할까요?')&&action({op:'bookPublish'}))
+ bind('publish',()=>confirm((b.warnings?'표시된 지침을 검토하셨나요? ':'')+'모든 참여자가 각자 본인의 거리 등급과 지침을 확인할 수 있게 할까요?')&&action({op:'bookPublish',reviewed:!!b.warnings}))
  if(page!==4||!b)return
  const g=generation
  function redraw(){
@@ -301,6 +303,8 @@ function admin(){
        const graded=b.step<total
        b.step=result.step
        b.done=result.done
+       b.warnings=result.warnings
+       delete b.failure
        if(result.guide)b.guides[result.id]=result.guide
        else if(graded){
          b.grades[result.id]=result.grade
