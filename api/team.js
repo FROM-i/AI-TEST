@@ -2,6 +2,7 @@ const {source,generate}=require('../lib/claude')
 const { get, put, head } = require('@vercel/blob')
 const { pilot, current, run, seal, open, ready:referenceReady, promote, canAnalyze } = require('../lib/core')
 const { auth, fresh } = require('../lib/auth')
+const leaseMs=310000
 const path = 'team/direction-v4.bin'
 const tag = value => String(value || '').trim().replace(/^W\//, '').replace(/^"([^"]+)"$/, '$1')
 const pause = i => new Promise(resolve => setTimeout(resolve, 50 + Math.random()*Math.min(1600,100*2**i)))
@@ -16,7 +17,7 @@ const messages = {
   version:'최신 저장 버전을 확인하지 못했습니다.',
   save:'변경 내용을 저장하지 못했습니다.'
 }
-function analysisError(e,job){
+function analysisError(e,job,step,elapsedMs){
  const status=Number(e.provider)||0
  const messages={
    400:'Claude가 요청을 거절했습니다. 요청 설정과 API 잔액을 확인해 주세요.',
@@ -36,11 +37,12 @@ function analysisError(e,job){
  const validation=['application','format','verdict','fairness','criteria','dimension','unsupported','team sample','comparison']
  const code=status?'HTTP-'+status:(Object.hasOwn(messages,e.message)||validation.includes(e.message)?e.message:'internal')
  const ref=job.slice(0,8)
- console.error('analysis_failed',{ref,code,providerRequest:/^[a-zA-Z0-9_-]{1,100}$/.test(e.requestId||'')?e.requestId:undefined})
+ console.error('analysis_failed',{ref,code,step:step+1,elapsedMs,providerRequest:/^[a-zA-Z0-9_-]{1,100}$/.test(e.requestId||'')?e.requestId:undefined})
  const reason=messages[status||code]||(status?'Claude 서비스가 요청을 처리하지 못했습니다.':validation.includes(code)?'Claude의 평가 내용이 불완전해 저장하지 않았습니다.':'분석 결과를 처리하지 못했습니다.')
- return reason+' 기존 결과와 분석 기회는 유지됩니다. ['+code.toUpperCase()+' / '+ref+']'
+ return (step+1)+'단계에서 중단됐습니다. '+reason+(step?' 앞서 완료한 단계는 저장됐습니다.':'')+' 기존 결과와 분석 기회는 유지됩니다. ['+code.toUpperCase()+' / '+ref+']'
 }
 module.exports = async(req,res) => {
+  const startedAt=Date.now()
   res.setHeader('Cache-Control','private, no-store')
   const { DATA_KEY,BLOB_READ_WRITE_TOKEN,VERCEL_ENV }=process.env
   if(!process.env.SUPERVISOR_NAME||!process.env.SUPERVISOR_EMAIL?.endsWith('@from.co.kr')||VERCEL_ENV==='preview'||!BLOB_READ_WRITE_TOKEN||!/^[0-9a-f]{64}$/.test(DATA_KEY))
@@ -105,7 +107,7 @@ module.exports = async(req,res) => {
           if(target.busy?.until>Date.now())return res.status(409).json({error:'이미 분석 중입니다. 잠시 후 새로고침해 주세요.'})
           // Require enough session time for the provider call and the final write.
           const expiry=sid.startsWith('s1.')?Number(sid.split('.')[2]):result.user.session?.expiry
-          if(expiry<=Date.now()+210000)return res.status(401).json({error:'분석 전에 다시 로그인해 주세요.'})
+          if(expiry<=Date.now()+leaseMs)return res.status(401).json({error:'분석 전에 다시 로그인해 주세요.'})
           const ready=!!process.env.ANTHROPIC_API_KEY?.trim()
           if(req.body.op==='claudePreview')return res.status(200).json({input:!db.releasedAt&&!pilot(db,result.user)?undefined:src.input,hash:src.hash,count:src.count,works:src.works,ready,previous,limited:src.comparable.length<2,step:parts.length})
           if(req.body.hash!==src.hash)return res.status(409).json({error:'기록이 달라졌습니다. 전송 내용을 다시 확인하세요.'})
@@ -116,7 +118,7 @@ module.exports = async(req,res) => {
           }
           if(req.body.step!==parts.length)return res.status(409).json({error:'분석 단계가 바뀌었습니다. 화면을 새로고침한 뒤 이어서 진행해 주세요.'})
           if(!ready)return res.status(503).json({error:'분석 설정을 확인해 주세요.'})
-          target.busy={id:require('node:crypto').randomUUID(),until:Date.now()+210000}
+          target.busy={id:require('node:crypto').randomUUID(),until:Date.now()+leaseMs}
           start={...src,parts}
           result={write:true}
         }
@@ -146,8 +148,8 @@ module.exports = async(req,res) => {
       // Only the request that committed this lease may make a paid call.
       if(start){
         job=start.target.busy.id
-        try{generated=await generate(start,start.parts)}catch(e){
-          failure=analysisError(e,job)
+        try{generated=await generate(start,start.parts,startedAt+270000)}catch(e){
+          failure=analysisError(e,job,start.parts.length,Date.now()-startedAt)
 
         }
         i=-1

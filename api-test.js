@@ -305,6 +305,22 @@ async function single(cookie,body,status=200){
  const secondStage=await call(owner,{...freshJob,step:1})
  assert.equal(secondStage.nextStage,2)
  const finish={...freshJob,step:2},beforeRetry=[scans,audits]
+ assert.equal(require('./vercel.json').functions['api/team.js'].maxDuration,300)
+ const nativeTimeout=AbortSignal.timeout
+ let timeoutMs,attempts=0
+ AbortSignal.timeout=ms=>{timeoutMs=ms;return nativeTimeout(ms)}
+ try{
+   global.fetch=async()=>{attempts++;return {ok:true,json:async()=>{throw new DOMException('body','AbortError')}}}
+   const expired=await call(owner,finish,502)
+   assert(expired.error.includes('3단계')&&expired.error.includes('TIMEOUT'))
+   assert(timeoutMs>250000&&timeoutMs<=270000)
+   assert.equal(attempts,1)
+   const resume=await call(owner,{op:'claudePreview',id:'reference'})
+   assert.equal(resume.step,2)
+   assert.equal(resume.previous,next.previous)
+   assert.equal(resume.hash,next.hash)
+   console.log('PASS final timeout preserves both checkpoints without automatic billing retry')
+ }finally{AbortSignal.timeout=nativeTimeout}
  global.fetch=withAnswer(a=>{a.support=['W1']})
  assert((await call(owner,finish,502)).error.includes('UNSUPPORTED'))
  global.fetch=withAnswer(a=>{a.support=['W1','H99']})

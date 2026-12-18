@@ -26,7 +26,7 @@
   "buildCommand": "npm run build",
   "functions": {
     "api/team.js": {
-      "maxDuration": 200
+      "maxDuration": 300
     }
   }
 }

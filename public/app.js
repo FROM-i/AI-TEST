@@ -334,7 +334,7 @@ function wireClaude(id){
  const v=await request({op:'claudePreview',id})
  if(current!==state||!button.isConnected)return
  const modal=$('modal')
- modal.innerHTML='<h2>Claude Fable 5.2</h2><p>'+v.count+'명의 자료를 Anthropic API로 보내 세 단계로 분석합니다. 남은 유료 호출은 '+(3-v.step)+'회입니다. '+(v.limited?'비교할 자료가 부족해 등급은 보류합니다. ':'')+'분석이 끝날 때까지 이 페이지를 열어 두세요.</p>'+(v.input?'<textarea readonly aria-label="전송할 기록">'+esc(JSON.stringify(JSON.parse(v.input),null,2))+'</textarea>':'<p>제출한 자료로 분석합니다. 결과는 전체 마감 후 공개됩니다.</p>')+'<p id="progress">'+(v.ready?(v.previous?'새 해석이 기존 해석을 대체합니다. ':'')+(state.admin?'실행하면 API 사용료가 발생합니다.':'새 해석을 저장하면 1회를 사용합니다. Claude가 등급을 결정합니다. 회사 API 사용료가 발생합니다.'):(state.admin?'Vercel에 ANTHROPIC_API_KEY를 등록하고 재배포하세요.':'현재 분석을 사용할 수 없습니다.'))+'</p><div class="row"><button id="dismiss">닫기</button>'+(v.ready?'<button class="cta" id="runClaude">전송하고 분석</button>':'')+'</div>'
+ modal.innerHTML='<h2>Claude Fable 5.2</h2><p>'+(v.step?v.step+'단계까지 저장했습니다. '+(v.step+1)+'단계부터 이어갑니다. ':v.count+'명의 자료를 세 단계로 분석합니다. ')+'Anthropic API 유료 호출이 '+(3-v.step)+'회 남았습니다. '+(v.limited?'비교할 자료가 부족해 등급은 보류합니다. ':'')+'분석이 끝날 때까지 이 페이지를 열어 두세요.</p>'+(v.input?'<textarea readonly aria-label="전송할 기록">'+esc(JSON.stringify(JSON.parse(v.input),null,2))+'</textarea>':'<p>제출한 자료로 분석합니다. 결과는 전체 마감 후 공개됩니다.</p>')+'<p id="progress">'+(v.ready?(v.previous?'새 해석이 기존 해석을 대체합니다. ':'')+(state.admin?'실행하면 API 사용료가 발생합니다.':'새 해석을 저장하면 1회를 사용합니다. Claude가 등급을 결정합니다. 회사 API 사용료가 발생합니다.'):(state.admin?'Vercel에 ANTHROPIC_API_KEY를 등록하고 재배포하세요.':'현재 분석을 사용할 수 없습니다.'))+'</p><div class="row"><button id="dismiss">닫기</button>'+(v.ready?'<button class="cta" id="runClaude">'+(v.step?'이어서 분석':'전송하고 분석')+'</button>':'')+'</div>'
  modal.showModal()
  bind('dismiss',()=>modal.close())
  bind('runClaude',async()=>{
@@ -354,9 +354,9 @@ function wireClaude(id){
  document.querySelector('.report')?.scrollIntoView({block:'start'})
  }catch(e){if(state===current&&!expired(e)){
    progress.textContent=e.message
-   if(e.status===502){
+   if([502,503,504].includes(e.status)){
      run.disabled=false
-     run.textContent='다시 시도'
+     run.textContent='저장 상태 확인'
      run.onclick=()=>{modal.close();button.click()}
    }
    if(!modal.open)toast(e.message)
