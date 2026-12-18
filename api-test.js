@@ -235,10 +235,36 @@ async function call(cookie,body,status=200){
  const next=await call(owner,{op:'claudePreview',id:'reference'})
  assert(next.input.includes('새 흐름')&&!next.input.includes('NEVER SEND'))
  const freshJob={op:'claudeRun',id:'reference',hash:next.hash,previous:next.previous}
- global.fetch=async()=>Response.json({},{status:429});await call(owner,freshJob,502)
- assert((await call(owner,load)).reference.pendingCases)
- global.fetch=good
+ const log=console.error, diagnostics=[]
+ console.error=(...args)=>diagnostics.push(args)
+ try{
+   for(const [expected,reply] of [
+     ['HTTP-529',()=>Response.json({},{status:529})],
+     ['TIMEOUT',()=>{throw new DOMException('sensitive-content','TimeoutError')}],
+     ['MAX_TOKENS',()=>Response.json({stop_reason:'max_tokens'})],
+     ['JSON',()=>Response.json({stop_reason:'end_turn',content:[{type:'text',text:'sensitive-content'}]})]
+   ]){
+     global.fetch=reply
+     const failed=await call(owner,freshJob,502)
+     assert(failed.error.includes(expected)&&!failed.error.includes('sensitive-content'))
+     const retained=(await call(owner,load)).reference
+     assert(retained.pendingCases&&retained.claude.at===next.previous)
+   }
+   assert(!JSON.stringify(diagnostics).includes('sensitive-content'))
+ }finally{console.error=log}
+ const withAnswer=mutate=>async(...args)=>{
+   const body=await (await good(...args)).json()
+   const item=body.content.find(x=>x.type==='text'),a=JSON.parse(item.text)
+   mutate(a);item.text=JSON.stringify(a)
+   return Response.json(body)
+ }
+ global.fetch=withAnswer(a=>{a.application.anchor='99-99'})
+ assert((await call(owner,freshJob,502)).error.includes('ANCHOR'))
+ global.fetch=withAnswer(a=>{a.session1.anchors=[];a.criteria.control='';a.application.neutral='';a.axisGrades.learn.why=''})
  const renewed=await call(owner,freshJob)
+ global.fetch=good
+ assert.equal(renewed.reference.claude.evaluation.criteria.control,'미확인')
+ console.log('PASS provider diagnostics, privacy, evidence validation and retry')
  assert(!renewed.reference.pendingCases&&!renewed.reference.canReplace)
  assert.equal(renewed.reference.cases[0].format,'trace2')
  assert.equal(renewed.reference.claude.sessions[0].anchors[0],'1-1')

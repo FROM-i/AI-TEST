@@ -311,7 +311,15 @@ function wireClaude(id){
  if(run.isConnected)modal.close()
  state=data;render()
  document.querySelector('.report')?.scrollIntoView({block:'start'})
- }catch(e){if(state===current&&!expired(e)){progress.textContent=e.message;toast(e.message)}}
+ }catch(e){if(state===current&&!expired(e)){
+   progress.textContent=e.message
+   if(e.status===502){
+     run.disabled=false
+     run.textContent='다시 시도'
+     run.onclick=()=>{modal.close();button.click()}
+   }
+   if(!modal.open)toast(e.message)
+ }}
  finally{button.disabled=false}
  })
  }catch(e){if(state===current&&!expired(e))toast(e.message)}
@@ -393,7 +401,7 @@ function manage(u){
 }
 async function request(data){
  let r=await fetch('/api/team',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)})
- let v=await r.json()
+ const v=await r.json().catch(()=>{throw Object.assign(Error('응답을 확인하지 못했습니다. 다시 실행하기 전에 새로고침해서 분석 상태를 확인해 주세요.'),{status:r.status})})
  if(!r.ok)throw Object.assign(Error(v.error||'잠시 후 다시 시도해 주세요.'),{status:r.status})
  return v
 }

@@ -16,6 +16,30 @@ const messages = {
   version:'최신 저장 버전을 확인하지 못했습니다.',
   save:'변경 내용을 저장하지 못했습니다.'
 }
+function analysisError(e,job){
+ const status=Number(e.provider)||0
+ const messages={
+   400:'Claude가 요청을 거절했습니다. 요청 설정과 API 잔액을 확인해 주세요.',
+   401:'Claude API 키를 확인해 주세요.',403:'Claude 모델 사용 권한을 확인해 주세요.',
+   404:'요청한 Claude 모델을 찾을 수 없습니다.',413:'전송할 자료가 너무 큽니다.',
+   429:'Claude 요청 한도에 도달했습니다. 잠시 후 다시 시도해 주세요.',
+   500:'Claude 서비스에 오류가 발생했습니다.',504:'Claude 서비스에서 응답 시간이 초과됐습니다.',
+   529:'Claude 서비스가 혼잡합니다. 잠시 후 다시 시도해 주세요.',
+   timeout:'Claude가 제한 시간 내에 응답하지 않았습니다.',
+   network:'Claude에 연결하지 못했습니다.',refusal:'Claude가 이 자료의 분석을 거절했습니다.',
+   max_tokens:'Claude가 분석을 끝내기 전에 응답 길이 한도에 도달했습니다.',
+   model_context_window_exceeded:'자료가 Claude의 입력 한도를 넘었습니다.',
+   incomplete:'Claude 응답이 중간에 끊겼습니다.',json:'Claude 응답을 읽을 수 없습니다.',
+   anchor:'평가 근거가 제출한 기록과 일치하지 않습니다.',edge:'대화 연결 정보가 제출 기록과 다릅니다.',
+   context:'Claude의 대화 분석에 필요한 근거가 빠졌습니다.'
+ }
+ const validation=['application','format','verdict','fairness','criteria','dimension','unsupported','team sample','comparison']
+ const code=status?'HTTP-'+status:(Object.hasOwn(messages,e.message)||validation.includes(e.message)?e.message:'internal')
+ const ref=job.slice(0,8)
+ console.error('analysis_failed',{ref,code,providerRequest:/^[a-zA-Z0-9_-]{1,100}$/.test(e.requestId||'')?e.requestId:undefined})
+ const reason=messages[status||code]||(status?'Claude 서비스가 요청을 처리하지 못했습니다.':validation.includes(code)?'Claude의 평가 내용이 불완전해 저장하지 않았습니다.':'분석 결과를 처리하지 못했습니다.')
+ return reason+' 기존 결과와 분석 기회는 유지됩니다. ['+code.toUpperCase()+' / '+ref+']'
+}
 module.exports = async(req,res) => {
   res.setHeader('Cache-Control','private, no-store')
   const { DATA_KEY,BLOB_READ_WRITE_TOKEN,VERCEL_ENV }=process.env
@@ -117,7 +141,8 @@ module.exports = async(req,res) => {
       if(start){
         job=start.target.busy.id
         try{generated=await generate(start)}catch(e){
-          failure=({401:'API 키를 확인하세요.',403:'Claude Fable 5.2 사용 권한을 확인하세요.',429:'Claude 요청 한도에 도달했습니다.',400:'API 잔액과 요청 설정을 확인하세요.'})[e.provider]||'Claude 분석에 실패했습니다. 기존 결과와 남은 횟수는 유지됩니다.'
+          failure=analysisError(e,job)
+
         }
         i=-1
         continue
