@@ -28,6 +28,18 @@ function mock(view){
  state={rows,admin:view==='team',cards:['제안서에 한 장을 더 넣기 전에 AI에게 물어보세요. “이 제안을 버릴 이유가 단 하나라면?” 그 답을 첫 장에서 풀 수 있는지 봅니다.']}
  active=0;step=0;draft=[];jump(view==='team'?'team':view==='report'?'result':'work')
 }
+function landing(v){
+ if(v.admin)return v.reference?.pendingCases?'reference':'team'
+ return v.rows[0].cases||v.rows[0].submitted?'result':'work'
+}
+function signInAgain(message){
+ const modal=$('modal')
+ if(modal.open)modal.close()
+ modal.innerHTML=''
+ login(false)
+ $('issue').textContent=message||'로그인이 풀렸습니다. 기존 계정으로 다시 로그인해 주세요.'
+ scrollTo(0,0)
+}
 async function call(op,data={}){
  if(demo){
  if(op==='analysis')state.rows[0].analysis=data.analysis
@@ -38,14 +50,14 @@ async function call(op,data={}){
  }else{
  try{
  let r=await fetch('/api/team',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({op,...data})}),v=await r.json()
- if(!r.ok){if(r.status===401)login(false);toast(v.error);return}
+ if(!r.ok){if(r.status===401)return signInAgain();toast(v.error);return}
  state=v
  }catch{toast('저장 여부를 확인하려면 새로고침하세요.');return}
  }
  if(['replace','reference','submit'].includes(op)){historyDraft=null;draft=[]}
  if(op==='replace'){replacing=null;draft=[];step=0;jump(state.admin?'reference':'result');return}
  if(op==='reference'){draft=[];step=0;jump('reference');return}
- jump(state.admin?'team':state.rows[0].cases||state.rows[0].submitted?'result':'work')
+ jump(op==='load'&&screen==='login'?landing(state):state.admin?'team':landing(state))
  if(state.activation){box('일회용 등록 코드 · 24시간 유효',state.activation);delete state.activation}
 }
 function scene(){return '<div class="space"><canvas tabindex="0" aria-label="평가 근거와 내 위치. 드래그 또는 방향키로 회전"></canvas><div class="vizbar"><button id="pause">회전</button><button id="resetView">↺ 처음 시점</button></div></div>'}
@@ -274,6 +286,11 @@ function wireClaude(id){
    historyDraft=null;draft=[];step=0;jump('work')
  })
 
+ function expired(e){
+   if(e.status!==401)return false
+   signInAgain('다시 로그인해 주세요. 저장된 자료는 그대로입니다. 로그인 후 분석 상태를 확인해 주세요.')
+   return true
+ }
  bind('previewClaude',async()=>{
  const current=state,button=$('previewClaude')
  button.disabled=true
@@ -294,10 +311,10 @@ function wireClaude(id){
  if(run.isConnected)modal.close()
  state=data;render()
  document.querySelector('.report')?.scrollIntoView({block:'start'})
- }catch(e){if(state===current){progress.textContent=e.message;toast(e.message)}}
+ }catch(e){if(state===current&&!expired(e)){progress.textContent=e.message;toast(e.message)}}
  finally{button.disabled=false}
  })
- }catch(e){toast(e.message)}
+ }catch(e){if(state===current&&!expired(e))toast(e.message)}
  finally{button.disabled=false}
  })
 }
@@ -377,7 +394,7 @@ function manage(u){
 async function request(data){
  let r=await fetch('/api/team',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)})
  let v=await r.json()
- if(!r.ok)throw Error(v.error||'잠시 후 다시 시도해 주세요.')
+ if(!r.ok)throw Object.assign(Error(v.error||'잠시 후 다시 시도해 주세요.'),{status:r.status})
  return v
 }
 async function logout(){try{await request({op:'logout'});location.replace('/')}catch{toast('로그아웃을 완료하지 못했습니다. 다시 시도해 주세요.')}}
@@ -396,4 +413,4 @@ function login(first=false){
  }
 }
 if(demo)mock('start')
-else request({op:'load'}).then(v=>{state=v;jump(v.admin?'team':v.rows[0].cases||v.rows[0].submitted?'result':'work')}).catch(e=>{login();if(e.message!=='로그인이 필요합니다.')$('issue').textContent=e.message})
+else request({op:'load'}).then(v=>{state=v;jump(landing(v))}).catch(e=>{login();if(e.message!=='로그인이 필요합니다.')$('issue').textContent=e.message})

@@ -84,6 +84,17 @@ async function call(cookie,body,status=200){
  await call(other,{op:'claudePreview',id},403)
  await call(user,{op:'claudePreview',id:'team'},403)
  assert.equal((await call(user,{op:'claudePreview',id})).previous,0)
+ const clock=Date.now
+ try{
+   const end=Number(owner.split('.')[2])
+   assert(Number.isFinite(end))
+   Date.now=()=>end-90000
+   await call(owner,{op:'claudePreview',id},401)
+   await call(owner,{op:'claudeRun',id,hash:'stale'},401)
+   Date.now=()=>end+1
+   await call(owner,{op:'claudePreview',id},401)
+ }finally{Date.now=clock}
+ console.log('PASS near-expiry protection before paid evaluation')
  const preview=await call(owner,{op:'claudePreview',id})
  assert(preview.input.includes(cases[0].context))
  assert(!preview.input.includes(batch[0].email)&&!preview.input.includes(batch[0].name))
