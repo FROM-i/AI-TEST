@@ -45,7 +45,7 @@ module.exports = async(req,res) => {
   const { DATA_KEY,BLOB_READ_WRITE_TOKEN,VERCEL_ENV }=process.env
   if(!process.env.SUPERVISOR_NAME||!process.env.SUPERVISOR_EMAIL?.endsWith('@from.co.kr')||VERCEL_ENV==='preview'||!BLOB_READ_WRITE_TOKEN||!/^[0-9a-f]{64}$/.test(DATA_KEY))
     return res.status(503).json({error:'운영 환경 설정을 확인하세요.'})
-  if(req.method!=='POST'||req.headers['content-type']!=='application/json'||req.headers.origin!=='https://'+req.headers.host||!req.body||JSON.stringify(req.body).length>90000)
+  if(req.method!=='POST'||req.headers['content-type']!=='application/json'||req.headers.origin!=='https://'+req.headers.host||!req.body||JSON.stringify(req.body).length>180000)
     return res.status(403).json({error:'잘못된 요청입니다.'})
   const key=Buffer.from(DATA_KEY,'hex')
   const sid=(req.headers.cookie||'').match(/(?:^|;\s*)__Host-from=([a-f0-9]{64}|s1\.[a-f0-9]{32}\.\d{13}\.[a-f0-9]{64})(?:;|$)/)?.[1]
@@ -107,7 +107,7 @@ module.exports = async(req,res) => {
           const expiry=sid.startsWith('s1.')?Number(sid.split('.')[2]):result.user.session?.expiry
           if(expiry<=Date.now()+210000)return res.status(401).json({error:'분석 전에 다시 로그인해 주세요.'})
           const ready=!!process.env.ANTHROPIC_API_KEY?.trim()
-          if(req.body.op==='claudePreview')return res.status(200).json({input:!db.releasedAt&&!pilot(db,result.user)?undefined:src.input,hash:src.hash,count:src.count,works:src.works,ready,previous,limited:Object.keys(src.material).length===1,step:parts.length})
+          if(req.body.op==='claudePreview')return res.status(200).json({input:!db.releasedAt&&!pilot(db,result.user)?undefined:src.input,hash:src.hash,count:src.count,works:src.works,ready,previous,limited:src.comparable.length<2,step:parts.length})
           if(req.body.hash!==src.hash)return res.status(409).json({error:'기록이 달라졌습니다. 전송 내용을 다시 확인하세요.'})
           // An explicit rerun must name the report shown in the user's preview.
           if((req.body.previous??0)!==previous){

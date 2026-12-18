@@ -7,15 +7,26 @@ const sourceNames={main:'최근 업무',other:'별개 업무',before:'이전 대
 function readSource(x,slot,role){
  const str=(t,max,empty=false)=>{if(typeof t!=='string'||(!empty&&!t.trim())||t.length>max)throw Error('text');return t.trim()}
  if(x?.format!=='trace2'||x.slot!==slot||x.role!==role||!Object.hasOwn(sourceNames,role)||!Array.isArray(x.samples)||!x.samples.length||x.samples.length>6)throw Error('source')
+ let count=0
  const samples=x.samples.map(e=>{
    if(!['이어짐','간격 있음','새 요청','불명'].includes(e.link))throw Error('link')
+   if(e.turns!==undefined){
+     if(!Array.isArray(e.turns)||(count+=e.turns.length)>36)throw Error('turns')
+     const turns=e.turns.map(pair=>{
+       if(!Array.isArray(pair)||pair.length!==2||!['U','A','G'].includes(pair[0]))throw Error('speaker')
+       return [pair[0],str(pair[1],400)]
+     })
+     const request=turns.find(([who])=>who==='U')?.[1]
+     if(!request)throw Error('human')
+     return {at:str(e.at,60),request,phrase:str(e.phrase??'',100,true),context:str(e.context,400,true),cue:turns.find(([who])=>who==='A')?.[1]||'',link:e.link,turns}
+   }
    return {at:str(e.at,60),request:str(e.request,400),phrase:str(e.phrase??'',100,true),context:str(e.context,400,true),cue:str(e.cue,400,true),link:e.link}
  })
  return {format:'trace2',slot,role,task:str(x.task,70),scope:str(x.scope,400),samples}
 }
 function readHistory(h){
  const field=(t,optional=false)=>{
-  if(typeof t!=='string'||t.length>240||(!optional&&!t.trim()))throw Error('field')
+  if(typeof t!=='string'||t.length>480||(!optional&&!t.trim()))throw Error('field')
   return t.trim()
  }
  if(!h||!Array.isArray(h.x)||h.x.length>8)throw Error('history')

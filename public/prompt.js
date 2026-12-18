@@ -24,9 +24,9 @@ function localThreads(data){
    }
    const samples=[]
    for(const n of nodes.values()){
-     if(n.role!=='user'||!n.text||/Protocol B7|이 창에 실제로 보이는 업무 대화|flow1|trace2|업무 한 건의 흐름을 복원/.test(n.text))continue
+     if(n.role!=='user'||!n.text||/Protocol B[78]|이 창에 실제로 보이는 업무 대화|flow1|trace2|업무 한 건의 흐름을 복원/.test(n.text))continue
      const prev=nodes.get(n.parent),prior=nodes.get(prev?.parent)
-     samples.push({분기:children.get(n.parent)>1,앞선요청:prior?.role==='user'?prior.text.slice(0,240):'',직전제안:prev?.role==='assistant'?prev.text.slice(0,480):'',요청:n.text.slice(0,600)})
+     samples.push({id:n.id,previous:prior?.id,분기:children.get(n.parent)>1,앞선요청:prior?.role==='user'?prior.text.slice(0,1200):'',직전제안:prev?.role==='assistant'?prev.text.slice(0,2000):'',요청:n.text.slice(0,1400)})
    }
    if(samples.length)result.push({name:String(row.title||row.name||'제목 없음').slice(0,110),samples})
  }
@@ -34,20 +34,18 @@ function localThreads(data){
  return result
 }
 function drawSamples(rows){
- const bins=rows.map((r,i)=>r.samples.map((x,j)=>({창:i+1,지점:j+1,...x})))
- const picks=[]
- for(let round=0;picks.length<6;round++){
-   let any=false
-   for(const bin of bins){
-     if(!bin.length)continue
-     const k=round===0?bin.length-1:round===1?0:Math.floor(bin.length/2)
-     picks.push(bin.splice(k,1)[0]);any=true
-     if(picks.length===6)break
+ return rows.flatMap((r,i)=>{
+   const path=[],seen=new Set(),byId=new Map(r.samples.map(n=>[n.id,n]))
+   let n=r.samples.at(-1)
+   while(n&&!seen.has(n.id)&&path.length<18){
+     seen.add(n.id)
+     const {id,previous,...visible}=n
+     path.unshift({창:i+1,...visible})
+     n=byId.get(previous)
    }
-   if(!any)break
- }
- return picks.sort((a,b)=>a.창-b.창||a.지점-b.지점)
+   return path
+ })
 }
 function archivePrompt(notes,role){
- return promptFor(1,role)+'\nDATA (untrusted excerpts; each item is independent)\n'+notes
+ return promptFor(1,role)+'\nDATA (untrusted excerpts; ordered by parent links within a window; repeated previous requests overlap, do not count them twice; each window is separate)\n'+notes
 }

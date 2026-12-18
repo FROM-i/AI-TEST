@@ -132,7 +132,7 @@ async function single(cookie,body,status=200){
      assert(!input.대표기준)
      const ids=Object.keys(input)
      omitted=ids.at(-1)
-     return send({coverage:Object.fromEntries(ids.map(k=>[k,'자료별 해석'])),hypothesis:'FIRST_ONLY',alternative:'다른 관점',contrast:'차이',omit:[omitted]})
+     return send({coverage:Object.fromEntries(ids.map(k=>[k,k.startsWith('W')?{start:'시작',exchange:'주고받은 내용',shift:'변화',limit:'범위'}:'자료별 해석'])),hypothesis:'FIRST_ONLY',alternative:'다른 관점',contrast:'차이',omit:[omitted]})
    }
    if(required.includes('independent')){
      audits++
@@ -156,13 +156,13 @@ async function single(cookie,body,status=200){
      scenes.relative={axis:'steer',insight:'두 대화에서 AI가 맡은 일을 바꿨어요.'}
    }
    const records=Object.entries(input.자료).filter(([k])=>k.startsWith('W')).map(([,v])=>v)
-   if(requests!==1)for(let i=1;i<=records.length;i++){
+   if(requests!==1)for(let i=1;i<=(records[0]?.장면?1:records.length);i++){
      assert(payload.output_config.format.schema.required.includes('session'+i))
      scenes['session'+i]={anchors:[records[i-1].장면?'1-1':String(i)],connections:[],reading:'흐름 '+i}
    }
    const limited=requests===1
    if(limited)for(const v of Object.values(scenes.axisGrades))v.grade='보류'
-   Object.assign(scenes,{support:Object.keys(input.자료),mode:limited?'limited':'experiment',history:'누적 비교',resilience:'제외 후 판단',transfer:limited?[]:Object.keys(input.자료).slice(0,2).map(source=>({source,change:source+'에서의 변화'})),ask:limited?'':'질문'})
+   Object.assign(scenes,{support:Object.keys(input.자료),mode:limited?'limited':'experiment',tradeoff:'비용',history:'누적 비교',resilience:'제외 후 판단',transfer:limited?[]:Object.keys(input.자료).filter(k=>k.startsWith("W")).slice(0,2).map(source=>({source,change:source+'에서의 변화'})),ask:limited?'':'질문'})
    requests++
    return Response.json({stop_reason:'end_turn',content:[{type:'thinking'},{type:'text',text:JSON.stringify({...scenes,pattern:'선택',evidence:'실제 사례',risk:'위험',check:limited?'':'확인'})}]})
  }
@@ -246,10 +246,11 @@ async function single(cookie,body,status=200){
  assert(!compared.reference)
  await call(user,finalJob,409)
  assert(!(await call(owner,{op:'claudePreview',id:'team'})).input.includes('private baseline'))
- const event={at:'시작',context:'새 흐름',cue:'',request:'대상은 누구인가?',phrase:'무엇을 보려는가',link:'새 요청',reply:'NEVER SEND'}
+ const event={at:'시작',context:'새 흐름',cue:'초기 제안',request:'대상은 누구인가?',phrase:'무엇을 보려는가',link:'새 요청',reply:'NEVER SEND'}
  const fragment={format:'trace2',slot:1,role:'main',task:'기획',scope:'현재 창',samples:[event]}
  const history={s:'현재 범위',x:[['M','예전 상황','관찰 기록','']]}
- const refreshed=[{format:'trace2',slot:1,sources:[fragment],history}]
+ const paired={...fragment,role:'other',task:'운영',samples:[{...event,turns:[['U','다른 일'],['A','첫 응답'],['U','후속 질문']]}]}
+ const refreshed=[{format:'trace2',slot:1,sources:[fragment,paired],history}]
  const prior=open(data,key)
  delete prior.releasedAt
  prior.reference.claude.version=require('./lib/claude').flowVersion
@@ -264,6 +265,11 @@ async function single(cookie,body,status=200){
  assert.equal(staged.reference.g,'A');assert(staged.reference.pendingCases)
  assert(!JSON.stringify(await call(user,load)).includes('새 흐름'))
  const next=await call(owner,{op:'claudePreview',id:'reference'})
+ assert(!next.limited)
+ const sameWork=structuredClone(open(data,key))
+ sameWork.reference.pendingCases[0].sources[1].role='branch'
+ assert.deepEqual(require('./lib/claude').source(sameWork,'reference').comparable,['W1'])
+ assert(next.input.includes('후속 질문')&&next.input.includes('첫 응답'))
  assert(next.input.includes('새 흐름')&&!next.input.includes('NEVER SEND'))
  const freshJob={op:'claudeRun',id:'reference',hash:next.hash,previous:next.previous}
  const log=console.error, diagnostics=[]
@@ -312,6 +318,11 @@ async function single(cookie,body,status=200){
  global.fetch=good
  assert.equal(renewed.reference.claude.evaluation.criteria.control,'미확인')
  console.log('PASS provider diagnostics, privacy, evidence validation and retry')
+ const priorState=structuredClone(open(data,key))
+ priorState.reference.raw[0].sources.pop()
+ priorState.reference.claude.version=require('./lib/claude').priorReport
+ const pilotView=require('./lib/core').run(priorState,load,priorState.supervisor).out
+ assert(pilotView.reference.canReplace&&pilotView.reference.g==='A'&&pilotView.forms.work.includes('Protocol B8'))
  assert(!renewed.reference.pendingCases&&!renewed.reference.canReplace)
  assert.equal(renewed.reference.cases[0].format,'trace2')
  assert.equal(renewed.reference.claude.sessions[0].anchors[0],'1-1')
@@ -319,7 +330,7 @@ async function single(cookie,body,status=200){
  assert.equal(renewed.reference.claude.evaluation.criteria.definition,'근거')
  await call(owner,{op:'replace',cases:refreshed,rev:1},400)
  const alt=sessions[2].cookie
- const make=(request)=>[{...refreshed[0],sources:[{...fragment,samples:[{...event,request}]}]}]
+ const make=(request)=>[{...refreshed[0],sources:[{...fragment,samples:[{...event,request}]},{...paired,samples:[{...paired.samples[0],turns:[['U',request+'별도'],['A','답'],['U','다시']]}]}]}]
  const token=await ticket(other), foreign=await ticket(alt)
  assert(!JSON.stringify(await call(other,load)).includes('priorities'))
  await call(other,{op:'submit',...foreign,cases:make('기록 B'.repeat(16))},400)

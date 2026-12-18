@@ -4,7 +4,7 @@ function map3d(points,goal,choose,hero=false){
  const ctx=cv.getContext('2d'),reduce=matchMedia('(prefers-reduced-motion: reduce)').matches,record=points[0],workMode=!record?.cases,team=!!choose
  let yaw=.38,tilt=.38,drag=null,spots=[],frame,prev=0,running=!reduce,float=0,aim=0,lift=0,offset=0,lean=0
  const names=['최근 대화','이전 대화','그 이전 대화'],color=['#006967','#236ba9','#9d5737']
- const nodes=record?.cases?.[0]?.sources?displayNodes(record).slice(0,3):null
+ const nodes=record?.cases?.[0]?.sources?displayNodes(record).slice(0,record.cases[0].sources.length):null
  const segs=Array.from({length:3},(_,i)=>Array.from({length:60},(_,j)=>[Math.sin(j*71+i),Math.cos(j*2.731),Math.sin(j*5.41+i)]))
  function draw(t){
  if(!cv.isConnected)return
@@ -53,11 +53,11 @@ function map3d(points,goal,choose,hero=false){
  let tags=[]
  for(let i=0;i<(nodes?.length||3);i++){
  const c=nodes?.[i]||record?.cases?.[i]||draft[i],n=0,angle=tau*i/(nodes?.length||3)-.9
- let end=polar(sm?6.45:8,angle,1.35+Math.sin(float+i)*.32),E=project(end),hue=color[i],count=48
+ let end=polar(sm?6.45:8,angle,1.35+Math.sin(float+i)*.32),E=project(end),hue=color[i%3],count=nodes?.length>3?26:48
  const intensity=workMode&&!c&&i!==step?.55:1
  ctx.globalAlpha=intensity
  for(let j=0;j<count;j++){
- let [u,v,b]=segs[i][j],tip=project(polar((sm?6.45:8)+u*1.6,angle+v*.34,end[2]+b*2.6)),q=project(polar(5+u*2,angle+.46*v,-3+u)),k=project([focus[0]+v*1.6,focus[1]+b*1.6,focus[2]+u*2.6])
+ let [u,v,b]=segs[i%3][j],tip=project(polar((sm?6.45:8)+u*1.6,angle+v*.34,end[2]+b*2.6)),q=project(polar(5+u*2,angle+.46*v,-3+u)),k=project([focus[0]+v*1.6,focus[1]+b*1.6,focus[2]+u*2.6])
  ctx.beginPath();ctx.moveTo(P[0],P[1]);ctx.bezierCurveTo(k[0],k[1],q[0],q[1],tip[0],tip[1]);ctx.strokeStyle=hue+(j%4?'4a':'8f');ctx.lineWidth=j%4?.7:1;ctx.stroke()
  dot(tip,j%6?.95:1.8,hue+'a0')
  }
@@ -100,7 +100,7 @@ function map3d(points,goal,choose,hero=false){
  dot(E,15*k,hue+'16',hue+'7f');dot(E,8*k,'white',hue);dot(E,4.8*k,hue)
  line(E,[tx,ty],hue+'a5',.9)
  ctx.fillStyle='#f8fbf9f5';ctx.fillRect(tx-55,ty-12,110,24)
- txt(tx,ty+4,nodes?'장면 '+c.key:'대화 0'+(i+1)+'  ·  '+(c?'근거 보기':i===step?'진행 중':'대기'),hue,11)
+ txt(tx,ty+4,nodes?'대화 0'+(i+1):'대화 0'+(i+1)+'  ·  '+(c?'근거 보기':i===step?'진행 중':'대기'),hue,11)
  spots.push({q:E,i},{q:[tx,ty],label:true,i})
  }
  if(running||Math.abs(aim-offset)>.002||Math.abs(lift-lean)>.002)frame=requestAnimationFrame(draw)
