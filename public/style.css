@@ -403,3 +403,8 @@ body:has(#activation){gap:32px;--v:5svh}
 @keyframes replySpin{to{transform:rotate(360deg)}}
 @keyframes replyEnter{from{opacity:0;transform:translateY(5px)}}
 @media(prefers-reduced-motion:reduce){.replyStatus i,.newReply,.missionEnd{animation:none}}
+#progress{margin:26px 0 16px}
+#progress .phase{padding:12px 0 4px}
+#progress .phase.current b{background:linear-gradient(transparent 66%,#ffe453 66%)}
+#progress .phaseStatus{margin:16px 0 6px}
+#progress .replyStatus{color:var(--ink);font-weight:600}
