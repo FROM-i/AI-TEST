@@ -45,11 +45,17 @@ sample.claude={sessions:sample.cases.map(c=>({...obs,move:c.task})),answer:{patt
 sample.g='B';sample.a=['B','B','B']
 state={admin:true,rows:[sample],reference:sample,benchmark:Object.values(evaluation.styles)}
 for(const page of [referencePage(),details(sample)]) {
+ for(const cls of ['rail','editor','output','actionbar'])assert(page.includes('class="'+cls+'"'))
  assert(page.includes('평가 제목'))
  assert(page.includes('B등급'))
  assert.equal(page.match(/class="observation"/g).length,3)
 }
 assert(team().includes('내 평가 B등급'))
+assert(team().includes('구성원 등록'))
+assert(team().includes('data-person="0"'))
+screen='group'
+assert(team().includes('팀 리포트')&&!team().includes('id="release"'))
+screen='work'
 state.admin=false
 sample.canReplace=true
 const page=details(sample)
@@ -59,12 +65,17 @@ assert.equal(page.match(/<li>/g).length,3)
 assert(page.includes('<details class="deeper"><summary>실제 대화에서 찾은 근거'))
 replacing=sample
 assert(work(sample).includes('누적 대화'))
+assert(work(sample).includes('<mark>새 대화</mark>'))
 historyDraft=readHistory({s:'제한',x:[]})
 assert(work(sample).includes('프로젝트에 대화창'))
 state.forms={w:'sample',h:'account'}
 const x={k:'sample',p:'W',t:'업무',s:'기록',x:[['초반','조건','직전 AI 제안','반응','','L']]}
 const src=parse(JSON.stringify(x),1)
 assert.equal(src.format,'trace2')
+draft=[{sources:[src],history:historyDraft}]
+assert(work().includes('data-role="other"'))
+assert(check().includes('id="send"'))
+draft=[]
 assert.throws(()=>parse(JSON.stringify({...x,k:'other'}),1))
 assert.throws(()=>readHistory({s:'test',x:[['X','범위','반응','']]}))
 const trace={format:'trace2',slot:1,sources:[src]}
