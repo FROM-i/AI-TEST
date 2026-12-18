@@ -59,19 +59,26 @@ state.admin=false
 sample.canReplace=true
 const page=details(sample)
 assert(page.includes('새 안내문으로 다시 제출'))
-assert(page.indexOf('class="takeaways"')<page.indexOf('세 대화에서 찾은 근거'))
+assert(page.indexOf('class="takeaways"')<page.indexOf('실제 대화에서 찾은 근거'))
 assert.equal(page.match(/<li>/g).length,3)
-assert(page.includes('<details class="deeper"><summary>세 대화에서 찾은 근거'))
+assert(page.includes('<details class="deeper"><summary>실제 대화에서 찾은 근거'))
 replacing=sample
-assert(work(sample).includes('한 프로젝트에 대화가 여러 개라면'))
-assert(pasteHint('기록 부족',1).includes('대화창'))
-for(const slot of [1,2,3]){
- const p=promptFor(slot)
- const x=JSON.parse(p.slice(p.lastIndexOf('{"format"')))
- assert.equal(parse(JSON.stringify(x),slot).format,'flow1')
- assert.throws(()=>parse(JSON.stringify(x),slot+1))
- delete x.review.room
- assert.throws(()=>parse(JSON.stringify(x),slot))
-}
+assert(work(sample).includes('프로젝트에 대화창'))
+const p=promptFor()
+const x=JSON.parse(p.slice(p.lastIndexOf('{"format"')))
+const src=parse(JSON.stringify(x),1)
+assert.equal(src.format,'trace2')
+assert.throws(()=>parse(JSON.stringify(x),1,'other'))
+const trace={format:'trace2',slot:1,sources:[src]}
+assert.throws(()=>readProject({...trace,sources:[src,{...src,role:'branch'}]},1))
+assert(traceView(readProject(trace,1)).includes('직전 AI 제안'))
+assert(showAnalysis({},false,[{anchors:['1-1'],reading:'자연스러운 해설'}]).includes('자연스러운 해설'))
+const archives=localThreads([{name:'a',chat_messages:[{uuid:'a',sender:'assistant',text:'직전'},{uuid:'u',sender:'human',text:'개입',parent_message_uuid:'a'},{uuid:'z',sender:'assistant',text:'not included',parent_message_uuid:'u'}]},{title:'b',mapping:{q:{message:{author:{role:'user'},content:{parts:['질문']}}}}}])
+const picks=drawSamples(archives)
+assert.equal(picks.length,2)
+assert.equal(picks[0].직전제안,'직전')
+assert(!JSON.stringify(picks).includes('not included'))
+assert.equal(picks[1].직전제안,'')
+
 `,{window:{},assert})
 console.log('PASS completed Claude reference, staff and team views')

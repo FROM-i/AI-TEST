@@ -1,4 +1,4 @@
-const axes=['방향 설정','전환을 이끈 힘','판단의 발전']
+const axes=['방향 설정','AI 활용과 선별','사고의 확장']
 const rules=[
 ['목적','누구의 어떤 행동을 바꿀지 정했다.','완성한 뒤 누가 무엇을 다르게 해야 하는지 먼저 말해보세요.'],
 ['결정권','직접 결정할 일과 AI에 맡길 일을 나눴다.','결과의 조건은 정하고, 풀어가는 방법은 AI에게 맡겨보세요.'],
@@ -15,12 +15,35 @@ const rules=[
 const codes=rules.map((_,i)=>'XYZ'[i>>2]+(i%4+1))
 const fields={start:'처음 생각',offer:'AI의 제안',decision:'내 선택과 이유',result:'실제로 달라진 점',limit:'판단하기 어려운 점'}
 const flowFields={bounds:'고정된 조건과 바꿀 수 있던 조건',opening:'첫 요청에서 이미 달라진 것',room:'탐색할 여지와 이탈 비용',kept:'유지한 판단과 멈춘 이유',defaultPath:'추정 · 후속 개입이 없었다면',otherPath:'추정 · 당시 가능했던 다른 접근'}
+const sourceNames={main:'최근 업무',other:'별개 업무',before:'이전 대화',after:'이어진 대화',branch:'다른 갈래'}
+function readSource(x,slot,role){
+ const str=(t,max,empty=false)=>{if(typeof t!=='string'||(!empty&&!t.trim())||t.length>max)throw Error('text');return t.trim()}
+ if(x?.format!=='trace2'||x.slot!==slot||x.role!==role||!Object.hasOwn(sourceNames,role)||!Array.isArray(x.samples)||!x.samples.length||x.samples.length>6)throw Error('source')
+ const samples=x.samples.map(e=>{
+   if(!['이어짐','간격 있음','새 요청','불명'].includes(e.link))throw Error('link')
+   return {at:str(e.at,60),request:str(e.request,400),phrase:str(e.phrase??'',100,true),context:str(e.context,400,true),cue:str(e.cue,400,true),link:e.link}
+ })
+ return {format:'trace2',slot,role,task:str(x.task,70),scope:str(x.scope,400),samples}
+}
+function readProject(x,slot){
+ if(x.format!=='trace2'||x.slot!==slot||!Array.isArray(x.sources)||!x.sources.length||x.sources.length>6)throw Error('sources')
+ const seen=new Set()
+ const sources=x.sources.map((v,i)=>{
+   if(i&&v.role==='main')throw Error('duplicate')
+   const s=readSource(v,slot,i?v.role:'main')
+   const signature=JSON.stringify(s.samples.map(e=>[e.request,e.cue]))
+   if(seen.has(signature))throw Error('duplicate')
+   seen.add(signature)
+   return s
+ })
+ return {format:'trace2',slot,task:sources[0].task,sources}
+}
 const priorities=[
- ['문제 정의',25,'처음부터 무엇을 풀어야 하는지 잡아 주었는가'],
- ['AI 잠재력 활용',25,'제약 안에서 AI가 가장 잘할 일을 맡겼는가'],
- ['사고의 전환과 확장',25,'통상적인 해법을 넘어선 변화나 애초에 막은 시행착오에 가치가 있었는가'],
- ['판단과 통제',15,'고정할 조건과 맡길 선택을 구분하고 적절한 때에 멈췄는가'],
- ['사고의 발전',10,'발견한 것이 뒤의 판단이나 다른 조건에서도 쓰였는가']
+ ['문제 정의',25,'AI가 집중할 문제를 잘 골랐나요?'],
+ ['AI 활용',25,'어떤 사고를 AI에 맡겼나요?'],
+ ['가치 판단',20,'AI가 내놓은 제안에서 무엇을 살리고 버렸나요?'],
+ ['사고의 확장',20,'다른 관점이나 가능성을 어떻게 열었나요?'],
+ ['주도권과 효율',10,'어디까지 맡기고 언제 직접 마무리했나요?']
 ]
 function readFlow(x){
  if(x.format==null)return {}
@@ -34,28 +57,24 @@ function readFlow(x){
  return {format:x.format,review}
 }
 const rubric={
- S:'처음부터 문제를 새롭게 정의하거나 숨은 선택을 찾아내고, 다른 조건에서도 판단을 바꿀 수 있는 원리로 발전시켰어요.',
- A:'처음 정의한 방식이나 중요한 개입으로, 보통의 진행에서는 얻기 어려운 해법을 만들거나 중대한 실패를 막았어요.',
- B:'목표와 조건에 맞게 AI를 써서 실질적인 선택이나 결과를 개선했어요.',
- C:'다른 판단이 필요한 순간에도 표현이나 실행만 다듬어 중요한 문제가 남았다는 근거가 있어요.',
- D:'핵심 조건을 무시한 답을 채택하거나 필요한 선택을 닫아 목적에서 멀어진 과정이 확인돼요.',
- '보류':'판단의 기회나 개입의 영향을 확인하기 어려워요.'
+ S:'조건이 달라져도 핵심을 찾아 AI가 생각할 범위와 역할을 새롭게 설계해요.',
+ A:'같은 상황에서 쉽게 지나칠 가정이나 선택을 짚어 AI가 더 중요한 문제를 다루도록 이끌어요.',
+ B:'목적과 제약에 맞게 AI가 할 일을 정하고 필요한 방향으로 조정해요.',
+ C:'중요한 선택이 남아 있는데도 요청 범위를 잘못 좁혀 그 선택을 다룰 여지를 줄였어요.',
+ D:'처음 목적과 충돌하는 방향을 직접 고정해 AI가 핵심을 다루기 어렵게 만들었어요.',
+ '보류':'현재 기록으로는 요청의 의미나 맥락을 판단하기 어려워요.'
 }
 const styles=[
  ['목적부터 설정','제약부터 설정','방법부터 설정','대화로 문제 탐색','혼합','미확인'],
  ['실행 위임','대안 탐색','판단 검토','공동 설계','문제 재정의','혼합','미확인'],
  ['기준 유지','기준 수정','다른 업무에 응용','판단 유보','혼합','미확인']
 ]
-const contextLens=`AI는 도구입니다. 사용자가 AI의 역할을 어떻게 설계해 통상적인 답에서 어떤 가치 있는 차이를 만들었는지 평가하세요. 제품, 사업안의 옳고 그름을 평하지 마세요. 명령의 길이, 어휘, 정중함, 친절한 설명, 근거를 말한 횟수는 무관합니다.
-
-평가 전에 각 대화의 전체 흐름을 독립적으로 복원하세요. 이 단계 자체에는 점수가 없습니다.
-A 최초 문제. 궁극 목적과 이번에 결정할 일을 분리하세요. 고정된 지침과 재량, 난도, 불확실성, 잘못 전환했을 때의 비용, 창의적 탐색과 정확한 수행이 각각 필요했던 순간을 찾으세요.
-B 통상 경로. 같은 최초 조건에서 후속 개입 없이 예상되는 답입니다. 관찰된 첫 답을 우선하고 추정은 명시하세요. 첫 요청에서 이미 문제를 탁월하게 정의했다면 평범한 의뢰와 무엇이 달랐는지도 따로 보세요. 시작부터 잘해 후속 지시가 적은 사람을 불리하게 보지 마세요.
-C 실제 도착점. 직전 흐름 → 사람의 개입 → AI 답의 변화 → 끝에 남은 차이를 따라가세요. AI가 먼저 낸 생각과 사람이 끌어낸 변화, 단순히 새 사실을 전달한 경우를 구분하세요. 큰 변화라도 목적과 무관하면 가점하지 마세요.
-D 잠재적 범위. 당시 알 수 있던 정보, 비용, 권한 안에서 현실적으로 더 나은 길이 있었는지 검토하세요. 추정한 가능성을 놓쳤다는 이유만으로 감점하지 마세요. 원안을 지키고 불필요한 탐색을 멈춘 판단도 검토하세요.
-B와 D는 관찰된 사실이 아닙니다. 입력의 추정은 독립적으로 반박하고 근거가 약하면 미확인으로 두세요. 세 업무가 같은 목적이나 시간 순서를 갖는다고 가정하지 마세요.
-창의 과제에서는 AI가 자연히 만들어 낸 발산을 빼고 사람의 선별과 재정의가 만든 가치를 보세요. 지침 과제에서는 안전한 재량을 찾고 핵심 조건을 지킨 채 비용·오류·재작업을 방지한 가치도 동등하게 보세요. 지침 준수 자체로 고평가하지 마세요. 주어진 기회에 비해 어떤 의미 있는 차이를 냈는지가 기준입니다.
-frame은 첫 문제 정의와 방향, steer는 잠재력 활용과 유효한 전환 또는 정밀한 통제, learn은 최종 판단의 발전과 재사용을 보세요. 관찰 기회가 없던 축은 보류하세요. 직무와 사람 전체를 일반화하지 마세요.`
+const contextLens=`평가 질문은 한 가지입니다. 같은 목적과 정보를 가진 사람이 AI를 무난하게 사용한다면 다음에 무엇을 요청했을까요? 실제 사용자는 그 순간 AI를 어떻게 이끌었고 그 차이에 어떤 가치가 있나요?
+AI의 답은 사람이 반응한 당시의 맥락일 뿐입니다. 정답, 오류, 완성품, 업무 성과, 이후 AI 답변은 심사 대상이 아닙니다. 사람이 설명이나 후속 보고를 생략해도 됩니다. 말투, 글자 수, 왕복, 도구 수, 설명량은 평가하지 마세요. 앞서 한 사람의 개입이 뒤 장면에서 AI의 응답으로 드러나더라도 응답의 성공 여부로 소급 채점하지 마세요.
+표본을 읽되 공백을 채우지 마세요. 같은 창 안에서도 독립된 일일 수 있습니다. 이어짐이 확인된 장면만 연결하세요. 이전 창과 다음 창은 실제로 이어받은 내용만 사용하고, 분기는 병렬로 읽습니다. 동시에 보이는 분기의 공통 부분은 한 번만 검토하세요. 시점이나 선후가 불분명하면 각각 따로 봅니다. 첫 요청에서 이미 가치 있는 일을 맡겼다면 후속 개입과 동등하게 취급합니다.
+'통상'은 실측 평균이 아닙니다. 동일 직무의 AI에 익숙한 동료가 그때까지의 정보로 자연스럽게 할 만한 합리적인 요청 하나를 구성하세요. 일부러 무능하게 만들지 말고, 충분히 유능한 다른 동료를 가정해도 차이가 남는지 확인하세요. 퍼센트, 순위, 과장된 우위는 금지합니다. 흔한 선택이 최선이면 그렇게 쓰세요.
+표현의 정확한 의미를 읽으세요. 직전 제안의 어떤 전제를 수식어, 지시어, 동사, 부정, 조건, 반문이 바꾸었나요? 비슷한 표현으로 평범하게 바꿨을 때 잃는 의미가 있는지 대조하세요. 단순 불만과 방법의 성립 조건을 묻는 반문은 다릅니다. 예를 들어 '이 많은 기록에서 그걸 찾을 수 있나'에서 많은 기록은 탐색 환경이고, '그걸'은 앞서 제안된 추출 대상입니다. 요구량을 줄이는 것과 사람이 그 대상을 구분할 수 있는지 따지는 것은 다른 문제입니다. 이런 해석도 뒷받침할 앞 문맥이 필요합니다. 예시 자체를 적용하지 마세요. 전문 용어, 빈도, 장문, 공격성, 정중함에 가점을 주지 마세요. 반문만으로 숨은 통찰이나 성격을 지어내지 마세요. 표현이 없으면 요약의 의미를 읽고 원문으로 인용하지 마세요. 구절 공유 여부는 등급과 무관합니다.
+비교할 것은 사람이 AI에게 생각하게 한 대상, 우선순위, 제약, 가정, 역할의 차이입니다. 그 차이가 실제 목적에 어떤 의미가 있는지가 중요합니다. 지침 업무에서는 정확하게 맡기고 적절히 멈추는 것이 가장 큰 가치일 수 있습니다. 단순 수락과 거절은 맥락에 따라 판단하세요. 반박, 난도, 기발함, 주제 전환 자체에는 가점이 없습니다. 사람이 일부러 AI를 틀리게 했다고 추정하거나 사소한 지적에 답하지 않은 것을 문제 삼지 마세요.`
 function readContext(x){
  const v=x.context
  return typeof v==='string'&&v.trim()&&v.length<=1100?{context:v.trim()}:{}
@@ -65,4 +84,4 @@ function readCoach(x){
  if(!a||!['risk','ask','check'].every(k=>typeof a[k]==='string'&&a[k].trim().length>=5&&a[k].length<=240))return {}
  return {coach:{risk:a.risk.trim(),ask:a.ask.trim(),check:a.check.trim()}}
 }
-if(typeof module!=='undefined')module.exports={readFlow,flowFields,priorities,rubric,styles,codes,fields,readCoach,readContext,contextLens}
+if(typeof module!=='undefined')module.exports={readProject,sourceNames,readFlow,flowFields,priorities,rubric,styles,codes,fields,readCoach,readContext,contextLens}

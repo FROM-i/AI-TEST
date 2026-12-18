@@ -68,3 +68,25 @@ header,main{width:min(1240px,91%)}header{height:66px}main{padding-top:16px}.work
 .desk .pick summary{padding:5px 0;color:#006967;font-weight:650;cursor:pointer}
 .desk .response>small,.desk>div>small{display:block;color:#006967;font-weight:700;letter-spacing:.04em}
 @media(max-width:760px){.desk .response{margin-top:28px}}
+.intake h1{font-size:clamp(32px,4vw,54px);margin-bottom:12px}
+.intake>.desk{border-block:1px solid var(--line);margin:32px 0 18px}
+.intake .desk h2{margin:14px 0}
+.intake .desk textarea{min-height:180px}
+.intake .desk .cta{width:100%}
+.intake details p,.fragment p{font-size:16px;line-height:1.72}
+.sourceRow{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:start;gap:24px}
+.sourceRow .link{margin-top:6px}
+.fragment{border-left:2px solid #087b79;padding-left:16px;margin:18px 0}
+.fragment b{font-size:14px;color:#006967}
+.fragment p{margin:5px 0}
+[hidden]{display:none!important}
+.archive{margin-bottom:24px}
+.archive p{max-width:68ch}
+#choices{max-height:230px;overflow:auto;margin-top:18px}
+#choices label{margin:5px 0}
+#excerpts{height:320px}
+.report .observation small{display:block;color:#076c6b;font-weight:700;line-height:1.5}
+.quotes{padding:24px 0;border-bottom:1px solid var(--line)}
+blockquote{border-left:2px solid #148480;padding:4px 16px;margin:14px 0;font-size:17px;font-weight:620;color:#075b59}
+.traceLink{display:block;text-align:left;max-width:100%;font-size:15px;white-space:normal}
+.reading{padding:12px 0}
