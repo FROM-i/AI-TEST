@@ -81,6 +81,8 @@ const requestV8=turns=>parse(JSON.stringify({...x,v:8,x:[['순서','목적',turn
 assert.deepEqual(requestV8(sequence).samples[0].turns,sequence)
 assert.throws(()=>requestV8([['A','제안']]))
 assert.throws(()=>requestV8(Array(37).fill(['U','내용'])))
+assert.equal(comparableSources([requestV8(sequence),{...requestV8(sequence),role:'branch'}]).length,1)
+assert(intakeStatus([requestV8(sequence),{...requestV8(sequence),role:'other'}]).includes('2건'))
 const timeline=traceText(requestV8(sequence).samples[0])
 assert(timeline.indexOf('처음')<timeline.indexOf('대안')&&timeline.includes('방향 수정'))
 const view=showAnalysis({tradeoff:'유지 조건',mode:'experiment',risk:'차이',ask:'바꿔볼 방법',check:'비교',transfer:['방법 A','방법 B'],coverage:{W1:{start:'목적',exchange:'제안과 반응',shift:'변화',limit:'범위'}},history:'기억',resilience:'대조'})

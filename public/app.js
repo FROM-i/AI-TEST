@@ -104,7 +104,7 @@ function overview(h){
  return '<details><summary>누적 관찰 기록 · '+h.x.length+'개</summary><p>'+esc(h.s)+'</p>'+h.x.map(([source,where,action,except])=>'<div class="fragment"><small>'+(source==='D'?'대화에서 확인':'기억 요약')+' · '+esc(where)+'</small><p>'+esc(action)+'</p>'+(except?'<p>'+esc(except)+'</p>':'')+'</div>').join('')+'</details>'
 }
 function historyPage(){
- return '<section class="intake"><small class="cap">01　/　02　　 GPT · GEMINI · CLAUDE</small><h1>평소 AI와 어떻게 일하세요?</h1><p>먼저 평소 대화 기록을 살펴보고, 다음 단계에서 서로 다른 업무에서 대화가 어떻게 이어졌는지 살펴봅니다.</p><section class="desk"><div><small>01　누적 대화</small><h2>주로 쓰는 AI에서 새 대화를 여세요.</h2><p>아래 영문 안내문을 그대로 붙여넣고 실행해 주세요. 이전 대화를 볼 수 없다면 기록이 비어 있어도 괜찮아요.</p><button class="cta" id="copyH">안내문 복사하기　⧉</button></div><div class="response"><small>AI 답변</small><p>받은 코드 전체를 복사해 붙여넣으세요. 답변이 짧아도 그대로 진행하세요.</p><textarea id="hist" aria-label="누적 기록" placeholder="코드 전체를 여기에 붙여넣어 주세요."></textarea><p id="histHint" role="status"></p><button id="toWork" class="cta" disabled>업무 대화로　→</button></div></section><small>업무 관련 기록만 제출하세요. 제출 전 내용을 확인할 수 있습니다. 제출은 한 번이며 새로고침하면 입력 중인 내용이 사라집니다.</small></section>'
+ return '<section class="intake"><small class="cap">01　/　02　　 GPT · GEMINI · CLAUDE</small><h1>평소 AI와 어떻게 일하세요?</h1><p>먼저 AI가 기억하는 업무 기록을 가져오세요. 다음 단계에서는 서로 다른 업무 대화 두 건을 담습니다.</p><section class="desk"><div><small>01　누적 대화</small><h2>주로 쓰는 AI에서 새 대화를 여세요.</h2><p>안내문을 복사해 새 대화에 붙여넣고 실행하세요. AI가 이전 대화를 기억하지 못해도 괜찮아요.</p><button class="cta" id="copyH">안내문 복사하기　⧉</button></div><div class="response"><small>AI 답변</small><p>AI가 만든 코드를 처음부터 끝까지 복사해 아래에 붙여넣으세요.</p><textarea id="hist" aria-label="누적 기록" placeholder="코드 전체를 여기에 붙여넣어 주세요."></textarea><p id="histHint" role="status"></p><button id="toWork" class="cta" disabled>업무 대화로　→</button></div></section><small>업무 관련 기록만 제출하세요. 제출 전 내용을 확인할 수 있습니다. 제출은 한 번이며 새로고침하면 입력 중인 내용이 사라집니다.</small></section>'
 }
 function wireHistory(){
  bind('copyH',()=>copy(state.forms.history))
@@ -121,6 +121,15 @@ function wireHistory(){
 function traceText(e){
  if(e.turns)return '<div class="fragment"><small>'+esc(e.at)+' · '+esc(e.link)+'</small><p>'+esc(e.context)+'</p>'+e.turns.map(([who,t])=>'<div class="turn"><b>'+({U:'사용자',A:'AI',G:'공백'})[who]+'</b><span>'+esc(t)+'</span></div>').join('')+(e.phrase?'<blockquote>'+esc(e.phrase)+'</blockquote>':'')+'</div>'
  return '<div class="fragment"><small>'+esc(e.at)+'</small><p>'+[e.context,e.cue].filter(Boolean).map(esc).join(' ')+'</p><p><b>'+esc(e.request)+'</b></p>'+(e.phrase?'<blockquote>'+esc(e.phrase)+'</blockquote>':'')+'</div>'
+}
+function comparableSources(sources){
+ return sources.filter(s=>['main','other'].includes(s.role)&&s.samples.some(e=>e.turns?/UA|AU/.test(e.turns.map(t=>t[0]).join('')):e.cue||s.samples.length>1))
+}
+function intakeStatus(sources){
+ const n=comparableSources(sources).length
+ if(!n)return 'AI의 답변과 내 요청이 함께 보이는 대화를 추가해 주세요.'
+ if(n===1)return '업무 한 건을 담았습니다. 다른 일을 맡긴 창에서 안내문을 실행한 뒤 별개 업무로 추가하세요.'
+ return '비교할 업무 '+n+'건을 담았습니다. 제출 전에 내용을 확인하세요.'
 }
 function sourceView(s,i){
  return '<details><summary>'+String(i+1).padStart(2,'0')+'　'+sourceNames[s.role]+' · '+esc(s.task)+'</summary><p>'+esc(s.scope)+'</p>'+s.samples.map(traceText).join('')+'</details>'
@@ -188,11 +197,11 @@ function wireArchive(role){
 function work(){
  if(!historyDraft)return historyPage()
  const sources=draft[0]?.sources||[]
- return '<div class="intake"><small class="cap">AI DIRECTING　 /　 '+'02　/　02</small><h1>최근 업무 대화를 열어 주세요.</h1><p>주로 쓰는 AI에서 최근 업무 대화를 열고, 맨 아래에 안내문을 붙여넣어 실행하세요.</p><section class="desk" id="instruction"><div><small>02　업무 대화</small><h2>'+(sources.length?'다른 업무 대화 추가하기':'주로 쓰는 AI를 열어 주세요.')+'</h2>'+
+ return '<div class="intake"><small class="cap">AI DIRECTING　 /　 '+'02　/　02</small><h1>최근 업무 대화를 열어 주세요.</h1><p>주로 쓰는 AI에서 최근 업무 대화를 열고, 맨 아래에 안내문을 붙여넣어 실행하세요.</p><section class="desk" id="instruction"><div><small>02　업무 대화</small><h2>'+(sources.length?comparableSources(sources).length>=2?'대화 추가하기 (선택)':'다른 업무 대화 추가하기':'주로 쓰는 AI를 열어 주세요.')+'</h2>'+
  (sources.length?'<p>서로 다른 업무가 두 건 이상 있어야 등급을 확인할 수 있어요. 같은 일의 이전 대화나 다른 갈래는 한 업무로 봅니다.</p><label>어떤 대화인가요?<select id="role">'+Object.entries(sourceNames).slice(1).map(([k,v])=>'<option value="'+k+'">'+v+'</option>').join('')+'</select></label>':'<p>처음 요청과 AI의 제안, 그다음에 내가 한 말이 함께 보이는 창이 좋아요.</p>')+
  '<button class="cta" id="copy">안내문 복사하기　⧉</button><details><summary>프로젝트에 대화창이 많다면?</summary><p>파일만 받은 창보다 일을 어떻게 풀지 논의한 창을 고르세요. 다음 창에서 방향이 달라졌다면 ‘이어진 대화’로 추가하세요. 비교하려면 성격이 다른 업무도 하나 담아 주세요.</p><p>다른 갈래도 담고 싶다면 첫 답을 붙여넣은 뒤 ‘다른 갈래’를 선택하세요. 새 안내문을 해당 창에 붙여넣으세요. 갈래끼리는 순서가 있다고 가정하지 않습니다.</p></details></div>'+
  '<div class="response"><small>AI 답변</small><p>AI가 방금 만든 코드 전체를 복사해 주세요. 코드 상자가 보이면 상자의 복사 버튼을 누르세요.</p><textarea id="answer" aria-label="AI 요약" placeholder="여기에 요약을 붙여넣어 주세요."></textarea><p class="error" id="hint" role="status"></p><small>대화 전체나 개인정보는 넣지 마세요. 핵심 구절은 제출 전에 제외할 수 있어요. 새로고침하면 작성 중인 내용이 사라집니다.</small></div></section>'+
- archiveUI()+'<div id="picked">'+sources.map((s,i)=>'<div class="sourceRow">'+sourceView(s,i)+'<button class="link" data-drop="'+i+'">빼기</button></div>').join('')+'</div><div class="row"><small>'+(sources.length?'요약 '+sources.length+'개 · 제출 전까지 이 브라우저에만 있습니다.':'')+'</small><button class="cta" id="next" '+(sources.length?'':'disabled')+'>제출 전 확인　→</button></div></div>'
+ archiveUI()+'<div id="picked">'+sources.map((s,i)=>'<div class="sourceRow">'+sourceView(s,i)+'<button class="link" data-drop="'+i+'">빼기</button></div>').join('')+'</div><div class="row"><small>'+(sources.length?intakeStatus(sources):'')+'</small><button class="cta" id="next" '+(sources.length?'':'disabled')+'>제출 전 확인　→</button></div></div>'
 }
 function wireWork(){
  if(!historyDraft)return wireHistory()
@@ -221,7 +230,7 @@ function wireWork(){
    draft=left.length&&+b.dataset.drop?[readProject({...draft[0],sources:left},1)]:[]
    render()
  })
- bind('next',()=>{if(field.value.trim())return toast('붙여넣은 답변을 확인하거나 지워 주세요.');if(sources.filter(s=>['main','other'].includes(s.role)&&s.samples.some(e=>e.turns?/UA|AU/.test(e.turns.map(t=>t[0]).join('')):e.cue||s.samples.length>1)).length<2&&!confirm('AI와 주고받은 서로 다른 업무가 두 건 미만이면 등급이 보류됩니다. 이대로 제출 내용을 확인할까요?'))return;jump('check')})
+ bind('next',()=>{if(field.value.trim())return toast('붙여넣은 답변을 확인하거나 지워 주세요.');if(comparableSources(sources).length<2&&!confirm('AI와 주고받은 서로 다른 업무가 두 건 미만이면 등급이 보류됩니다. 이대로 제출 내용을 확인할까요?'))return;jump('check')})
 }
 function sharing(items,allow){
  if(allow)return items
@@ -261,7 +270,7 @@ function replacementView(row){
  if(!row?.canReplace)return ''
  const pending=row.pendingCases
  const personal=!state.admin||screen==='reference'
- return '<section class="resubmit"><h2>'+(pending?'새 요약을 저장했습니다.':'대화의 흐름을 담아 다시 분석할 수 있어요.')+'</h2><p>'+(pending?(row.awaitingReference?'대표 기준을 새로 평가한 뒤 분석할 수 있습니다. 새로고침하면 진행 상태가 바뀝니다.':'새 평가를 실행하면 아래의 이전 결과가 교체됩니다.'):(personal?'새 안내문으로 서로 다른 업무 대화 두 건을 담아 주세요. 새 분석이 끝날 때까지 기존 결과는 유지됩니다.':'본인 계정에서 다시 제출할 수 있습니다.'))+'</p>'+
+ return '<section class="resubmit"><h2>'+(pending?'새 대화를 저장했습니다.':'대화의 흐름을 담아 다시 분석할 수 있어요.')+'</h2><p>'+(pending?(row.awaitingReference?'대표 기준을 새로 평가한 뒤 분석할 수 있습니다. 새로고침하면 진행 상태가 바뀝니다.':'새 평가를 실행하면 아래의 이전 결과가 교체됩니다.'):(personal?'새 안내문으로 서로 다른 업무 대화 두 건을 담아 주세요. 새 분석이 끝날 때까지 기존 결과는 유지됩니다.':'본인 계정에서 다시 제출할 수 있습니다.'))+'</p>'+
  (pending?'<details><summary>새 제출 내용 확인</summary>'+pending.map(evidence).join('')+'</details>':'')+
  (personal&&!pending?'<button class="link" id="replace">'+'새 안내문으로 다시 제출'+' ↗</button>':'')+
  (pending&&!row.awaitingReference?'<button class="cta" id="previewClaude">새 자료로 평가하기</button>':'')+'</section>'
@@ -325,7 +334,7 @@ function wireClaude(id){
  const v=await request({op:'claudePreview',id})
  if(current!==state||!button.isConnected)return
  const modal=$('modal')
- modal.innerHTML='<h2>Claude Fable 5.2</h2><p>'+v.count+'명의 자료를 Claude가 세 단계로 검토합니다. 남은 유료 호출은 '+(3-v.step)+'회입니다. '+(v.limited?'비교할 자료가 부족해 등급은 보류하고 관찰한 내용만 안내합니다. ':'')+'분석이 끝날 때까지 이 페이지를 열어 두세요.</p>'+(v.input?'<textarea readonly aria-label="전송할 기록">'+esc(JSON.stringify(JSON.parse(v.input),null,2))+'</textarea>':'<p>제출한 자료로 분석합니다. 결과는 전체 마감 후 공개됩니다.</p>')+'<p id="progress">'+(v.ready?(v.previous?'새 해석이 기존 해석을 대체합니다. ':'')+(state.admin?'실행하면 API 사용료가 발생합니다.':'새 해석을 저장하면 1회를 사용합니다. Claude가 등급을 결정합니다. 회사 API 사용료가 발생합니다.'):(state.admin?'Vercel에 ANTHROPIC_API_KEY를 등록하고 재배포하세요.':'현재 분석을 사용할 수 없습니다.'))+'</p><div class="row"><button id="dismiss">닫기</button>'+(v.ready?'<button class="cta" id="runClaude">전송하고 분석</button>':'')+'</div>'
+ modal.innerHTML='<h2>Claude Fable 5.2</h2><p>'+v.count+'명의 자료를 Anthropic API로 보내 세 단계로 분석합니다. 남은 유료 호출은 '+(3-v.step)+'회입니다. '+(v.limited?'비교할 자료가 부족해 등급은 보류합니다. ':'')+'분석이 끝날 때까지 이 페이지를 열어 두세요.</p>'+(v.input?'<textarea readonly aria-label="전송할 기록">'+esc(JSON.stringify(JSON.parse(v.input),null,2))+'</textarea>':'<p>제출한 자료로 분석합니다. 결과는 전체 마감 후 공개됩니다.</p>')+'<p id="progress">'+(v.ready?(v.previous?'새 해석이 기존 해석을 대체합니다. ':'')+(state.admin?'실행하면 API 사용료가 발생합니다.':'새 해석을 저장하면 1회를 사용합니다. Claude가 등급을 결정합니다. 회사 API 사용료가 발생합니다.'):(state.admin?'Vercel에 ANTHROPIC_API_KEY를 등록하고 재배포하세요.':'현재 분석을 사용할 수 없습니다.'))+'</p><div class="row"><button id="dismiss">닫기</button>'+(v.ready?'<button class="cta" id="runClaude">전송하고 분석</button>':'')+'</div>'
  modal.showModal()
  bind('dismiss',()=>modal.close())
  bind('runClaude',async()=>{
