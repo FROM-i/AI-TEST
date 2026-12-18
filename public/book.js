@@ -145,12 +145,37 @@ function mission(){
  if($('msg'))$('msg').onkeydown=e=>{if(!e.isComposing&&e.key==='Enter'&&!e.shiftKey&&matchMedia('(pointer:fine)').matches){e.preventDefault();$('send').click()}}
  if(active)showLatest()
 }
+const directionHints=[
+ '예시  ·  AI가 무난한 해법을 내면, 그 안이 놓친 사용자나 목적을 찾아 다른 해결 경로를 탐색한다.',
+ '예시  ·  답이 갈릴 때 AI에게 선택에 영향을 주는 차이를 분석하게 하고, 무엇을 우선할지는 스스로 판단한다.',
+ '예시  ·  상황이 달라졌을 때도 지킬 기준과 바꿀 부분을 구별해 AI의 다음 제안에 반영한다.'
+]
+function directionForm(values=[]){
+ return '<p>한 사람이 AI와 대화하는 동안 확인할 수 있는 행동을 적어 주세요. 세 방향의 비중은 같습니다.</p><p class="dirHint">두 미션으로는 팀 전체가 합의했는지 알 수 없어요. 일관성을 보고 싶다면 “조건이 바뀌어도 중요한 기준을 이어 가는가”처럼 써 주세요.</p>'+
+ directionHints.map((hint,i)=>'<label>방향 0'+(i+1)+'<textarea maxlength="360" id="dir'+(i+1)+'" placeholder="'+esc(hint)+'">'+esc(values[i])+'</textarea></label>').join('')
+}
+const scaleInfo='<details><summary>거리 등급 산정 방식</summary><p>각 방향에 얼마나 가까운지 S부터 D까지 표시합니다. S는 두 상황에 맞게 적용한 경우, A는 대체로 일치, B는 일부 일치, C는 중요한 선택에서 벗어난 경우, D는 반복해서 충돌한 경우입니다.</p><p>확인할 수 없는 방향은 계산에서 뺍니다. S부터 D까지 4~0으로 환산한 뒤 평균을 반올림합니다. 세 방향이 모두 미확인이면 종합 등급을 보류합니다. 확인된 방향이 다른 사람끼리 등급을 직접 비교하기는 어렵습니다.</p></details>'
+function distancePanel(a,direction){
+ const coverage=a.coverage
+ return '<section class="distances">'+caption('회사 방향과의 거리',coverage+' / 3개 방향 확인')+
+   '<h3>'+(coverage?(coverage<3?'부분 종합　':'종합　')+a.band+' · '+bands[a.band]:'종합 판단 보류')+'</h3>'+
+   (coverage<3?'<p>미확인 항목은 등급에 반영하지 않습니다.</p>':'')+
+   direction.map((x,i)=>{
+     const p=a.parts[i]
+     return '<details class="axis"><summary><span>방향 0'+(i+1)+'</span><b>'+(p.level<0?'미확인':p.band+' · '+bands[p.band])+'</b></summary><p>'+esc(x)+'</p><p>'+esc(p.reason)+'</p></details>'
+   }).join('')+scaleInfo+'</section>'
+}
+function tip(k,v){
+ const linked=v.axis?'　/　방향 0'+v.axis:''
+ return '<article class="tip"><small>지침 '+k+linked+'</small><h3>'+esc(v.title||v.when)+'</h3>'+
+   (v.title?'<div>'+esc(v.when)+'</div>':'')+'<p><mark>'+esc(v.action)+'</mark></p><details><summary>왜 이 방법인가요?</summary><p>'+esc(v.why)+'</p>'+block('이런 변화가 생기면 유용합니다',v.check)+'</details></article>'
+}
 function report(d){
  const p=d.profile,f=d.final
  let s=title('AI PERSONA',esc(d.name)+'님의 AI 사용 페르소나')+'<h2 class="persona"><mark>'+esc(p.persona)+'</mark></h2><p>'+esc(p.definition)+'</p>'+caption('AI 사용 패턴')+block('두 대화에서 보인 차이',p.contrast)+'<details><summary>미션별 흐름 보기</summary>'+block(d.missions[0].title,p.first)+block(d.missions[1].title,p.second)+'</details>'
  if(!f)return s+block('다음 공개','전사 통합 분석이 끝나면 이곳에 맞춤 지침이 열립니다.')
  const {grade:a,guide:t,direction}=f
- return s+'<hr>'+title('THE FROM   /   GUIDE',esc(d.name)+'님을 위한<br>THE FROM AI 생활 지침')+caption('회사 방향과의 거리',a.band+' · '+bands[a.band])+explain+direction.map((x,i)=>block(x,a.parts[i].reason)).join('')+block('이미 충분한 점',t.enough)+block('더 시도해 볼 점',t.develop)+[...'ABCD'].map(k=>'<article class="tip"><small>지침 '+k+'</small><h3>'+esc(t[k].when)+'</h3><p><mark>'+esc(t[k].action)+'</mark></p>'+esc(t[k].why)+block('이렇게 달라지는지 보세요',t[k].check)+'</article>').join('')
+ return s+'<hr>'+title('THE FROM   /   GUIDE',esc(d.name)+'님을 위한<br>THE FROM AI 생활 지침')+distancePanel(a,direction)+explain+block('이미 충분한 점',t.enough)+block('더 시도해 볼 점',t.develop)+(t.A.title?'':'<p class="dirHint">아래 지침은 이전 분석에서 작성했습니다. 거리 등급만 새 계산 방식으로 표시합니다.</p>')+[...'ABCD'].map(k=>tip(k,t[k])).join('')
 }
 function dialog(body){
  $('modal').innerHTML='<div class="row"><b>THE FROM　/　백서</b>'+btn('close','닫기 ×','ghost')+'</div>'+body
@@ -183,7 +208,8 @@ function admin(){
  const summary=caption('참여 완료',n+' / '+total+'명')+block('참여 대상','슈퍼바이저를 포함한 활성 계정 전원입니다. 두 미션을 마치고 패턴 분석까지 끝나야 완료됩니다.')+btn('refresh','새로고침 ↻','ghost')
  const help=caption('공개 순서')+block('01　개인 결과','미션 직후 각자 페르소나와 패턴을 확인합니다.')+block('02　방향 설정','모두 마친 뒤 슈퍼바이저가 회사 방향을 정합니다.')+block('03　통합 분석','방향별로 두 대화를 읽고 거리를 산출합니다. 가까운 그룹의 사용법을 참고해 지침을 작성합니다.')+block('04　2차 공개','검토 후 공개하면 각자 자기 결과만 볼 수 있습니다.')
  let body,bar=''
- const person=u=>'<div class="wbrow"><button data-id="'+esc(u.id)+'">'+esc(u.name)+' ↗<small>'+esc(u.email)+'</small></button><span>'+(u.disabled?'비활성':u.profile?'완료':u.count===2?'패턴 대기':u.count+' / 2')+'</span></div>'
+ const scope=u=>page===4&&b?.grades[u.id]?b.grades[u.id].parts.map((p,i)=>'0'+(i+1)+' '+p.band).join('　'):null
+ const person=u=>'<div class="wbrow"><button data-id="'+esc(u.id)+'">'+esc(u.name)+' ↗<small>'+esc(u.email)+'</small></button><span>'+(scope(u)||(u.disabled?'비활성':u.profile?'완료':u.count===2?'패턴 대기':u.count+' / 2'))+'</span></div>'
  if(page===3){
    body='<div class="peopleTitle">'+title('PEOPLE','참여 현황')+(b?'':btn('add','+ 프렌 등록'))+'</div>'+rows.map(person).join('')
  }else if(!b){
@@ -191,12 +217,14 @@ function admin(){
    if(round&&total===2)body+=block('통합 분석을 초기화했습니다.','두 분의 미션과 패턴은 남아 있습니다. 참여 현황에서 전사 테스트에 참여할 프렌을 등록하세요.')
    if(n!==total||total<2)body+=block('참여를 기다리고 있습니다.','최소 두 명이 필요합니다. 아래 구성원이 모두 완료하면 방향을 입력할 수 있습니다.')+list.filter(x=>!x.profile).map(person).join('')
    else{
-     body+='<p>어떤 상황에서 AI에게 무엇을 맡기길 바라나요? 실제 대화에서 알아볼 수 있도록 세 가지로 적어 주세요. 세 방향의 비중은 같습니다.</p>'+[1,2,3].map(i=>'<label>방향 0'+i+'<textarea maxlength="360" id="dir'+i+'"></textarea></label>').join('')+'<p>분석이 끝날 때까지 참여 명단과 방향이 고정됩니다.</p>'
+     body+=directionForm()+'<p>분석이 끝날 때까지 참여 명단과 방향이 고정됩니다.</p>'
      bar=btn('define','명단과 방향 확정')
    }
  }else{
    if(!b.published)bar=b.busy?'':b.done?btn('publish','전원에게 개인 결과 공개'):btn('analyze',b.step?'분석 이어가기':'통합 분석 시작')
-   body=title('DIRECTION',b.published?'2차 공개 완료':'통합 분석')+b.direction.map((x,i)=>block('방향 0'+(i+1),x)).join('')+'<section id="progress">'+analysisProgress(b,rows,b.busy)+'</section>'+controls(bar)+explain+'<details><summary>거리 등급 산정 방식</summary><p>방향별로 반복 충돌 0, 주요 선택에서 벗어남 1, 부분 일치 2, 대체로 일치 3, 두 상황에 맞게 적용 4로 봅니다. 세 값의 평균을 반올림해 0부터 D, C, B, A, S로 표시합니다. 하나라도 확인할 수 없으면 등급을 보류합니다.</p><p>다른 S·A 참여자가 해당 방향에서도 3 이상인 경우에만 이름을 뺀 사용법을 참고합니다. 해당자가 없으면 회사 방향과 본인 대화만 사용합니다.</p></details>'
+   body=title('DIRECTION',b.published?'2차 공개 완료':'통합 분석')+b.direction.map((x,i)=>block('방향 0'+(i+1),x)).join('')+'<section id="progress">'+analysisProgress(b,rows,b.busy)+'</section>'+controls(bar)+explain+scaleInfo
+   if(b.prior)body+='<p>새 결과를 공개하기 전까지 구성원에게는 이전에 공개한 결과가 보입니다.</p>'
+   if(b.done)body+='<details class="revise"><summary>방향 수정 및 재분석</summary>'+directionForm(b.direction)+'<p>같은 참여자의 두 대화를 다시 사용합니다. 새 분석을 준비하면 미공개 초안은 교체됩니다. 이미 공개한 결과는 새 결과를 공개할 때까지 유지됩니다.</p>'+btn('revise','새 분석 준비')+'</details>'
    body+='<div id="groups">'
    for(const [band,label] of Object.entries(bands)){
      const group=list.filter(x=>b.grades[x.id]?.band===band)
@@ -219,6 +247,7 @@ function admin(){
      const d=await request({op:'bookLoad',id})
      if(!state?.admin)return
      if(d.round!==round)return go(page)
+     if(b&&!b.published)d.final=null
      if(b?.guides[id]&&!b.published)d.final={direction:b.direction,grade:b.grades[id],guide:b.guides[id]}
      dialog('<h2>'+esc(u.name)+'</h2>'+(d.profile?report(d):'')+d.runs.map((r,i)=>'<details><summary>'+esc(d.missions[i].title)+' · 전체 대화</summary>'+chat(r)+'</details>').join('')+(page===3&&id!==state.id?'<div class="row">'+(!u.disabled?btn('reset','등록 코드 재발급','ghost'):'')+(!b||b.ids.includes(id)?btn('toggle',u.disabled?'활성화':'비활성화','ghost'):'')+'</div>':''))
      bind('reset',()=>confirm('기존 비밀번호와 로그인을 해제하고 코드를 발급할까요?')&&manage({op:'reset',id}))
@@ -236,6 +265,7 @@ function admin(){
      toast('통합 분석을 초기화했습니다. 참여자를 추가하세요.')
    }catch(e){if($('resetAnalysis'))$('resetAnalysis').disabled=false;toast(e.message)}
  })
+ bind('revise',()=>confirm('이 명단으로 새 분석을 준비할까요? 유료 호출은 통합 분석 시작을 눌러야 진행됩니다.')&&action({op:'bookRevise',published:b.published||0,direction:[1,2,3].map(i=>$('dir'+i).value)}))
  bind('define',()=>confirm('현재 참여자와 세 방향으로 분석을 준비할까요? 분석이 끝날 때까지 변경할 수 없습니다.')&&action({op:'bookDefine',direction:[1,2,3].map(i=>$('dir'+i).value)}))
  bind('publish',()=>confirm('모든 참여자가 각자 본인의 거리 등급과 지침을 확인할 수 있게 할까요?')&&action({op:'bookPublish'}))
  if(page!==4||!b)return

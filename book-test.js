@@ -30,8 +30,20 @@ global.fetch=async(url,opt)=>{
  assert.equal(payload.output_config.effort,schema.properties.ready?'medium':'high')
  calls++
  if(broken)return new Response(null,{status:529})
- function fake(s){return s.properties?Object.fromEntries(Object.entries(s.properties).map(([k,v])=>[k,fake(v)])):s.enum?4:s.type==='boolean'?ready:'관찰 예시'}
- return Response.json({stop_reason:'end_turn',content:[{type:'text',text:JSON.stringify(fake(schema))}]})
+ function fake(s){return s.properties?Object.fromEntries(Object.entries(s.properties).map(([k,v])=>[k,fake(v)])):s.enum?s.enum.at(-1):s.type==='boolean'?ready:'관찰 예시'}
+ const answer=fake(schema)
+ if(answer.one){
+   answer.three.level=-1
+   answer.one.reason='원문에만 있는 소재'
+   assert(payload.messages[0].content.includes('대화 기록'))
+ }
+ if(answer.A){
+   assert(!payload.messages[0].content.includes('대화 기록'))
+   assert(!payload.messages[0].content.includes('원문에만 있는 소재'))
+   assert.deepEqual(schema.properties.A.properties.axis.enum,[1,2])
+   for(const k of 'ABCD')answer[k].action+=k
+ }
+ return Response.json({stop_reason:'end_turn',content:[{type:'text',text:JSON.stringify(answer)}]})
 }
 ;(async()=>{
  const owner=(await single('',{...admin,op:'activate',code:setup})).cookie
@@ -83,31 +95,47 @@ global.fetch=async(url,opt)=>{
  const result=await run(user,'Load')
  assert.equal(result.final.grade.band,'S')
  assert(result.final.guide.D.action&&!result.rows)
+ assert.equal(result.final.grade.coverage,2)
+ assert.equal(result.final.grade.parts[2].band,'미확인')
  const snap=await run(owner,'Admin')
  const reset={confirm:'초기화',published:snap.book.published}
  await run(user,'Reset',reset,403)
  await run(owner,'Reset',{...reset,published:0},409)
  await run(owner,'Reset',{...reset,confirm:''},409)
- await run(owner,'Reset',reset)
+ const revision={direction:['수정',...direction.slice(1)],published:snap.book.published}
+ await run(user,'Revise',revision,403)
+ await run(owner,'Revise',revision)
  await run(owner,'Reset',reset,409)
+ assert.deepEqual((await run(user,'Load')).final,result.final)
+ for(let step=0;step<4;step++)await run(owner,'Analyze',{step,round:1})
+ assert.deepEqual((await run(user,'Load')).final,result.final)
+ await run(owner,'Publish',{round:1})
+ assert.equal((await run(user,'Load')).final.direction[0],'수정')
+ const revised=await run(owner,'Admin')
+ await run(owner,'Reset',{...reset,round:1,published:revised.book.published})
  const next=await run(owner,'Admin')
- assert.equal(next.round,1)
+ assert.equal(next.round,2)
  assert(!next.book)
  const after=await run(user,'Load')
  assert(!after.final&&!after.locked&&!after.published)
  assert.deepEqual(after.profile,result.profile)
  assert.deepEqual(after.runs,result.runs)
  await run(owner,'Define',{direction},409)
- await run(owner,'Define',{round:1,direction})
+ await run(owner,'Define',{round:2,direction})
  await run(owner,'Analyze',{step:0},409)
- for(let step=0;step<4;step++)await run(owner,'Analyze',{round:1,step})
+ for(let step=0;step<4;step++)await run(owner,'Analyze',{round:2,step})
  await run(owner,'Publish',{},409)
- await run(owner,'Reset',{round:1,confirm:'초기화',published:0})
+ await run(owner,'Reset',{round:2,confirm:'초기화',published:0})
  assert((await single(owner,{op:'add',name:'신규',email:'new@from.co.kr'})).activation)
- await run(owner,'Define',{round:2,direction},409)
+ await run(owner,'Define',{round:3,direction},409)
  assert.equal(blobs.size,3)
  for(const {buf} of blobs.values())assert(!buf.includes('대화 기록'))
  const {distance}=require('./lib/book')
  for(const [level,band] of [...'DCBAS','보류'].entries())assert.equal(distance(Object.fromEntries(['one','two','three'].map(k=>[k,{level:level===5?-1:level}]))).band,band)
+ const partial=distance({one:{level:2},two:{level:4},three:{level:-1}})
+ assert.equal(partial.gap,25)
+ assert.equal(partial.band,'A')
+ assert.deepEqual(partial.parts.map(x=>x.band),['B','S','미확인'])
+ assert.equal(distance({one:{level:0},two:{level:-1},three:{level:-1}}).band,'D')
  console.log('Whitebook OK',count,'encrypted writes,',calls,'mock calls')
 })().catch(e=>{console.error(e);process.exitCode=1})
