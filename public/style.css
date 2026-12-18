@@ -319,3 +319,28 @@ main:has(>.workspace){width:100%;max-width:none;margin:0;padding:20px 24px}
  .actionbar>small{max-width:none}
  .actionbar .cta,.workspace #previewClaude,.workspace #replace,.workspace #detail{padding-inline:12px}
 }
+.brand{padding:0}
+.brand:hover:not(:disabled){background:none}
+mark{background:linear-gradient(transparent 62%,#ffe453 62%,#ffe453 94%,transparent 94%);color:inherit}
+.paper .heading{padding:12px 0 20px}
+.paper h1{font-size:clamp(26px,2.45vw,42px);letter-spacing:-.055em;line-height:1.22}
+.paper .space canvas{height:clamp(180px,34vh,380px)}
+.wbblock,.tip,.wbrow,.band{padding:18px 0;border-bottom:1px solid var(--line)}
+.wbblock p{margin:6px 0 0}
+.rail .wbblock h3,.output .wbblock h3{font-size:14px}
+.paper .persona,.tip h3{font-size:22px;margin:16px 0}
+.turn{margin:22px 0;white-space:pre-wrap;font-size:16px;line-height:1.72}
+.turn small,.wbrow small{display:block}
+.turn.user{background:#f4f4f2;margin-left:10%;padding:12px 18px}
+.turn.event{border-left:4px solid #ffd200;padding-left:14px;font-weight:620}
+.actionbar #msg{flex:1;min-height:64px;height:72px;margin:0;font-size:16px}
+.wbrow{display:flex;align-items:center;justify-content:space-between;padding:8px 0}
+.wbrow button{text-align:left;flex:1;font-size:15px}
+.band{padding:2px 0}
+.tip{padding:24px 0}
+.tip p{font-weight:650;font-size:17px}
+dialog .row{margin-bottom:20px}
+dialog summary{padding:14px 0}
+.step small{margin-left:auto}
+.brief{font-size:17px;font-weight:550}
+@media(max-width:900px){#nav .flow{overflow-x:auto;max-width:100%}#nav .flow button{padding-inline:9px}.brand span{display:inline}.actionbar:has(#msg){flex-wrap:nowrap}.editor:has(#msg){overflow:visible}}

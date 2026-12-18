@@ -7,7 +7,7 @@ require.cache[require.resolve('@vercel/blob')]={exports:{
  get:async(path,opt)=>{assert.equal(opt.access,'private');assert.equal(opt.useCache,false);return data?{stream:new Response(data).body,blob:{etag:missing?'':'"'+rev+'"'}}:null},
  put:async(path,buf,opt)=>{assert.equal(opt.access,'private');if(data&&opt.ifMatch!==String(rev))throw Error('ETag mismatch');if(conflicts>0){conflicts--;throw Error('ETag mismatch')}data=buf;rev++}
 }}
-const fn=require('./api/team')
+const fn=require('./lib/team')
 async function call(cookie,body,status=200){
  if(body.op!=='claudeRun'||body.step!==undefined)return single(cookie,body,status)
  let step=0

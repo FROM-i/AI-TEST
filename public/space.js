@@ -88,7 +88,7 @@ function map3d(points,goal,choose,hero=false){
  }
  }
  if(placedGrade||workMode){dot(P,16,'#0a766e1c','#006e71');dot(P,8,'white','#007980');dot(P,5,'#006462')}
- if(placedGrade&&w>=440){
+ if(!hero&&placedGrade&&w>=440){
   const name=team?record.name:'내 위치',ty=Math.min(h-18,P[1]+34)
   const label=(name.length>9?name.slice(0,8)+'…':name)+'   '+a.join(' / ')
   ctx.font='600 12px Pretendard, sans-serif'
@@ -99,6 +99,7 @@ function map3d(points,goal,choose,hero=false){
  const half=w<440?26:55
  const [x,y,k]=E,side=x>cx?1:-1,tx=Math.max(half+2,Math.min(w-half-2,x+side*(sm?23:68))),ty=Math.max(22,Math.min(h-25,y+(y<cy?-34:34)))
  dot(E,15*k,hue+'16',hue+'7f');dot(E,8*k,'white',hue);dot(E,4.8*k,hue)
+ if(hero)continue
  line(E,[tx,ty],hue+'a5',.9)
  ctx.fillStyle='#f8fbf9f5';ctx.fillRect(tx-half,ty-12,half*2,24)
  txt(tx,ty+4,nodes||w<440?'대화 0'+(i+1):'대화 0'+(i+1)+'  ·  '+(c?'근거 보기':i===step?'진행 중':'대기'),hue,11)
