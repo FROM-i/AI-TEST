@@ -289,7 +289,6 @@ main:has(>.workspace){width:100%;max-width:none;margin:0;padding:20px 24px}
  .workspace{height:auto;display:flex;flex-direction:column;gap:12px}
  .editor{order:-1;overflow:visible;margin-left:0}
  .workspace:has(#picked) .rail,.workspace:has(#hist) .rail{order:2}
- .workspace:has(#add) .rail{order:-2}
  .paper{padding:16px}
  .workspace .panel canvas{height:280px}
  .actionbar{min-height:64px;padding:10px 12px}
@@ -375,3 +374,22 @@ body:has(#activation){gap:32px;--v:5svh}
 .practice{padding:18px 0;border-top:1px solid var(--ink);font-size:16px;line-height:1.65}
 .practice strong{display:block;margin-bottom:4px}
 @media(max-height:680px){body:has(.cover){--v:4svh;gap:24px}.cover form{margin-top:20px}}
+
+.inlineActions,.peopleTitle{display:flex;flex-wrap:wrap;align-items:center;gap:12px}
+.inlineActions{margin:16px 0 0}
+.inlineActions:has(+.space),.inlineActions:has(#analyze),.inlineActions:has(#publish){margin-bottom:24px}
+.peopleTitle{margin-bottom:20px;gap:20px}
+.peopleTitle .heading{padding:0}
+.inlineActions .cta,.peopleTitle .cta{margin:0;min-height:44px;font-size:14px;font-weight:650}
+.paper>.heading:has(+.inlineActions){padding-bottom:0}
+.paper .inlineActions:has(#msg){flex-wrap:nowrap;align-items:stretch;gap:8px}
+.paper .inlineActions #msg{flex:1;min-width:0;min-height:64px;height:72px;margin:0;font-size:16px}
+.paper .turn:has(+.inlineActions){margin-bottom:0}
+@media(max-width:520px){
+ .inlineActions small{flex-basis:100%}
+ .inlineActions .cta,.peopleTitle .cta{padding-inline:14px}
+ .peopleTitle{gap:12px}
+}
+.resetAnalysis{margin-top:28px;border-top:1px solid var(--line)}
+.resetAnalysis summary,.resetAnalysis button{color:#a2331e}
+.resetAnalysis input{max-width:240px}

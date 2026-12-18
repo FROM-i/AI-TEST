@@ -4,8 +4,9 @@ let blind=false,state,step=0,draft=[],active=0,screen='work',timer
 function toast(s){$('toast').textContent=s;clearTimeout(timer);timer=setTimeout(()=>$('toast').textContent='',4200)}
 function bind(id,fn){if($(id))$(id).onclick=fn}
 function scene(){return '<div class="space"><canvas tabindex="0" aria-label="AI 대화 그래픽. 드래그 또는 방향키로 회전"></canvas><div class="vizbar"><button id="pause">회전</button><button id="resetView">↺ 처음 시점</button></div></div>'}
+const controls=html=>html?'<div class="inlineActions">'+html+'</div>':''
 function sheet(left,center,right,actions=''){
- return '<div class="workspace"><aside class="rail">'+left+'</aside><section class="editor"><div class="paper">'+center+'</div>'+(actions?'<div class="actionbar">'+actions+'</div>':'')+'</section><aside class="output">'+right+'</aside></div>'
+ return '<div class="workspace"><aside class="rail">'+left+'</aside><section class="editor"><div class="paper">'+center+controls(actions)+'</div></section><aside class="output">'+right+'</aside></div>'
 }
 const caption=(title,sub='')=>'<div class="row caption"><h2>'+title+'</h2><small>'+sub+'</small></div>'
 const lineItem=(num,label,content)=>'<div class="lineItem"><b><i>'+num+'</i> '+label+'</b><div>'+content+'</div></div>'
@@ -64,13 +65,13 @@ async function go(n){
    const data=await request({op:'bookLoad'})
    const info=n>=3&&data.admin?await request({op:'bookAdmin'}):null
    if(g!==generation)return
-   team=info;state=data;page=n;draw();scrollTo(0,0)
+   team=info;state=data;page=n;scrollTo(0,0);draw()
  }catch(e){if(g!==generation)return;if(e.status===401||!state)login();if(e.status!==401)toast(e.message)}
 }
 function draw(){
  nav()
  if(page===0){
-   $('root').innerHTML=sheet(steps(),title('THE FROM   /   AI WHITEBOOK','우리는 AI와<br>어떻게 <mark>일하고 있을까?</mark>')+'<p>THE FROM 프렌들이 AI를 쓰는 방법을 모아 서로 배울 수 있는 생활 백서를 만듭니다.</p><p><strong><mark>두 미션 모두 평소 업무에서 AI와 대화하는 그대로 진행해 주세요.</mark></strong> 모두의 참여가 끝나면 각자에게 맞는 지침을 전해 드립니다.</p>'+scene(),release(),'<small>기존 업무 자료는 필요 없어요.</small>'+btn('next',state.profile?'내 결과 보기':state.runs.length?'미션 이어가기':'첫 미션 보기'))
+   $('root').innerHTML=sheet(steps(),title('THE FROM   /   AI WHITEBOOK','우리는 AI와<br>어떻게 <mark>일하고 있을까?</mark>')+'<p>THE FROM 프렌들이 AI를 쓰는 방법을 모아 서로 배울 수 있는 생활 백서를 만듭니다.</p><p><strong><mark>두 미션 모두 평소 업무에서 AI와 대화하는 그대로 진행해 주세요.</mark></strong> 모두의 참여가 끝나면 각자에게 맞는 지침을 전해 드립니다.</p>'+controls(btn('next',state.profile?'내 결과 보기':state.runs.length?'미션 이어가기':'첫 미션 보기')+(!state.profile?'<small>기존 업무 자료는 필요 없어요.</small>':''))+scene(),release())
    map3d([{a:[6,6,6]}],null,null,true)
    bind('next',()=>go(state.profile?2:1))
  }else if(page===1)mission()
@@ -143,30 +144,31 @@ async function manage(data){
  }catch(e){if($('modal').open)alert(e.message);else toast(e.message)}
 }
 function admin(){
- const {rows,book:b}=team,list=rows.filter(x=>b?b.ids.includes(x.id):!x.disabled),n=list.filter(x=>x.profile).length,total=list.length
+ const {rows,book:b,round}=team,list=rows.filter(x=>b?b.ids.includes(x.id):!x.disabled),n=list.filter(x=>x.profile).length,total=list.length
  const summary=caption('참여 완료',n+' / '+total+'명')+meter(n,total)+block('참여 대상','슈퍼바이저를 포함한 활성 계정 전원입니다. 두 미션을 마치고 패턴 분석까지 끝나야 완료됩니다.')+btn('refresh','새로고침 ↻','ghost')
  const help=caption('공개 순서')+block('01　개인 결과','미션 직후 각자 페르소나와 패턴을 확인합니다.')+block('02　방향 설정','모두 마친 뒤 슈퍼바이저가 회사 방향을 정합니다.')+block('03　통합 분석','방향별로 두 대화를 읽고 거리를 산출합니다. 가까운 그룹의 사용법을 참고해 지침을 작성합니다.')+block('04　2차 공개','검토 후 공개하면 각자 자기 결과만 볼 수 있습니다.')
  let body,bar=''
  const person=u=>'<div class="wbrow"><button data-id="'+esc(u.id)+'">'+esc(u.name)+' ↗<small>'+esc(u.email)+'</small></button><span>'+(u.disabled?'비활성':u.profile?'완료':u.count===2?'패턴 대기':u.count+' / 2')+'</span></div>'
  if(page===3){
-   body=title('PEOPLE','참여 현황')+rows.map(person).join('')
-   if(!b)bar=btn('add','+ 프렌 등록')
+   body='<div class="peopleTitle">'+title('PEOPLE','참여 현황')+(b?'':btn('add','+ 프렌 등록'))+'</div>'+rows.map(person).join('')
  }else if(!b){
    body=title('DIRECTION','THE FROM의<br>AI 활용 방향')
+   if(round&&total===2)body+=block('통합 분석을 초기화했습니다.','두 분의 미션과 패턴은 남아 있습니다. 참여 현황에서 전사 테스트에 참여할 프렌을 등록하세요.')
    if(n!==total||total<2)body+=block('참여를 기다리고 있습니다.','최소 두 명이 필요합니다. 아래 구성원이 모두 완료하면 방향을 입력할 수 있습니다.')+list.filter(x=>!x.profile).map(person).join('')
    else{
-     body+='<p>어떤 상황에서 AI에게 무엇을 맡기길 바라나요? 실제 대화에서 알아볼 수 있도록 세 가지로 적어 주세요. 세 방향의 비중은 같습니다.</p>'+[1,2,3].map(i=>'<label>방향 0'+i+'<textarea maxlength="360" id="dir'+i+'"></textarea></label>').join('')+'<p>확정하면 참여 명단과 방향을 변경할 수 없습니다.</p>'
+     body+='<p>어떤 상황에서 AI에게 무엇을 맡기길 바라나요? 실제 대화에서 알아볼 수 있도록 세 가지로 적어 주세요. 세 방향의 비중은 같습니다.</p>'+[1,2,3].map(i=>'<label>방향 0'+i+'<textarea maxlength="360" id="dir'+i+'"></textarea></label>').join('')+'<p>분석이 끝날 때까지 참여 명단과 방향이 고정됩니다.</p>'
      bar=btn('define','명단과 방향 확정')
    }
  }else{
-   body=title('DIRECTION',b.published?'2차 공개 완료':'통합 분석')+b.direction.map((x,i)=>block('방향 0'+(i+1),x)).join('')+caption('분석 진행',b.step+' / '+2*total)+meter(b.step,2*total)+'<p id="progress">거리 분석 후 개인별 지침을 만듭니다. 페이지를 닫으면 현재 요청까지만 진행됩니다.</p>'+explain+'<details><summary>거리 등급 산정 방식</summary><p>방향별로 반복 충돌 0, 주요 선택에서 벗어남 1, 부분 일치 2, 대체로 일치 3, 두 상황에 맞게 적용 4로 봅니다. 세 값의 평균을 반올림해 0부터 D, C, B, A, S로 표시합니다. 하나라도 확인할 수 없으면 등급을 보류합니다.</p><p>다른 S·A 참여자가 해당 방향에서도 3 이상인 경우에만 이름을 뺀 사용법을 참고합니다. 해당자가 없으면 회사 방향과 본인 대화만 사용합니다.</p></details>'
+   if(!b.published)bar=b.busy?'처리 중입니다. 잠시 후 새로고침하세요.':b.done?btn('publish','전원에게 개인 결과 공개'):btn('analyze',b.step?'분석 이어가기':'통합 분석 시작')
+   body=title('DIRECTION',b.published?'2차 공개 완료':'통합 분석')+b.direction.map((x,i)=>block('방향 0'+(i+1),x)).join('')+caption('분석 진행',b.step+' / '+2*total)+meter(b.step,2*total)+'<p id="progress">거리 분석 후 개인별 지침을 만듭니다. 페이지를 닫으면 현재 요청까지만 진행됩니다.</p>'+controls(bar)+explain+'<details><summary>거리 등급 산정 방식</summary><p>방향별로 반복 충돌 0, 주요 선택에서 벗어남 1, 부분 일치 2, 대체로 일치 3, 두 상황에 맞게 적용 4로 봅니다. 세 값의 평균을 반올림해 0부터 D, C, B, A, S로 표시합니다. 하나라도 확인할 수 없으면 등급을 보류합니다.</p><p>다른 S·A 참여자가 해당 방향에서도 3 이상인 경우에만 이름을 뺀 사용법을 참고합니다. 해당자가 없으면 회사 방향과 본인 대화만 사용합니다.</p></details>'
    for(const [band,label] of Object.entries(bands)){
      const group=list.filter(x=>b.grades[x.id]?.band===band)
      body+='<details class="band"><summary>'+band+'　'+label+'　'+group.length+'명</summary>'+meter(group.length,total)+group.map(person).join('')+'</details>'
    }
-   if(!b.published)bar=b.busy?'처리 중입니다. 잠시 후 새로고침하세요.':b.done?btn('publish','전원에게 개인 결과 공개'):btn('analyze',b.step?'분석 이어가기':'통합 분석 시작')
+   if(b.done)body+='<details class="resetAnalysis"><summary>통합 분석 초기화</summary><p>회사 방향과 모든 참여자의 거리 등급, 보완점, 생활 지침을 삭제합니다. 공개한 결과도 더 이상 조회할 수 없습니다.</p><p>계정과 두 미션의 대화, 페르소나, 사용 패턴은 유지됩니다. 초기화 후 참여자를 추가하고 다시 분석할 수 있습니다.</p><label>계속하려면 ‘초기화’를 입력하세요.<input id="resetText" autocomplete="off"></label>'+btn('resetAnalysis','통합 분석 초기화','ghost')+'</details>'
  }
- $('root').innerHTML=sheet(summary,body,help,bar)
+ $('root').innerHTML=sheet(summary,body,help,b?'':bar)
  bind('refresh',()=>go(page))
  bind('add',()=>{
    dialog('<label>이름<input id="newname" maxlength="32"></label><label>사내 메일<input id="newmail" type="email"></label>'+btn('create','등록 코드 발급'))
@@ -177,14 +179,25 @@ function admin(){
    try{
      const d=await request({op:'bookLoad',id})
      if(!state?.admin)return
-     if(b?.guides[id])d.final={direction:b.direction,grade:b.grades[id],guide:b.guides[id]}
+     if(d.round!==round)return go(page)
+     if(b?.guides[id]&&!b.published)d.final={direction:b.direction,grade:b.grades[id],guide:b.guides[id]}
      dialog('<h2>'+esc(u.name)+'</h2>'+(d.profile?report(d):'')+d.runs.map((r,i)=>'<details><summary>'+esc(d.missions[i].title)+' · 전체 대화</summary>'+chat(r)+'</details>').join('')+(page===3&&id!==state.id?'<div class="row">'+(!u.disabled?btn('reset','등록 코드 재발급','ghost'):'')+(!b||b.ids.includes(id)?btn('toggle',u.disabled?'활성화':'비활성화','ghost'):'')+'</div>':''))
      bind('reset',()=>confirm('기존 비밀번호와 로그인을 해제하고 코드를 발급할까요?')&&manage({op:'reset',id}))
      bind('toggle',()=>confirm('계정 상태를 변경할까요? 기존 접속은 종료됩니다.')&&manage({op:'toggle',id,disabled:!u.disabled}))
    }catch(e){toast(e.message)}
  })
- const action=async data=>{try{await request(data);await go(4)}catch(e){toast(e.message)}}
- bind('define',()=>confirm('명단과 세 방향을 확정할까요? 이후 변경할 수 없습니다.')&&action({op:'bookDefine',direction:[1,2,3].map(i=>$('dir'+i).value)}))
+ const action=async data=>{try{await request({...data,round});await go(4)}catch(e){toast(e.message)}}
+ bind('resetAnalysis',async()=>{
+   if($('resetText').value.trim()!=='초기화')return toast('초기화를 입력해 주세요.')
+   if(!confirm(total+'명의 통합 분석 결과를 삭제할까요? 되돌릴 수 없습니다.'))return
+   $('resetAnalysis').disabled=true
+   try{
+     await request({op:'bookReset',round,published:b.published||0,confirm:'초기화'})
+     await go(3)
+     toast('통합 분석을 초기화했습니다. 참여자를 추가하세요.')
+   }catch(e){if($('resetAnalysis'))$('resetAnalysis').disabled=false;toast(e.message)}
+ })
+ bind('define',()=>confirm('현재 참여자와 세 방향으로 분석을 준비할까요? 분석이 끝날 때까지 변경할 수 없습니다.')&&action({op:'bookDefine',direction:[1,2,3].map(i=>$('dir'+i).value)}))
  bind('publish',()=>confirm('모든 참여자가 각자 본인의 거리 등급과 지침을 확인할 수 있게 할까요?')&&action({op:'bookPublish'}))
  bind('analyze',async()=>{
    if(!confirm('남은 Claude API 요청은 '+(2*total-b.step)+'건입니다. 유료 분석을 진행할까요?'))return
@@ -193,7 +206,7 @@ function admin(){
    try{
      for(let i=b.step;i<2*total&&g===generation;i++){
        $('analyze').textContent=(i<total?'거리 분석 ':'지침 작성 ')+(i%total+1)+' / '+total
-       await request({op:'bookAnalyze',step:i})
+       await request({op:'bookAnalyze',round,step:i})
      }
    }catch(e){toast(e.message)}
    if(g===generation)await go(4)

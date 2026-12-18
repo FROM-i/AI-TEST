@@ -38,7 +38,7 @@ global.fetch=async(url,opt)=>{
  const staff={name:'직원',email:'staff@from.co.kr'}
  const code=(await single(owner,{...staff,op:'add'})).activation
  const user=(await single('',{...staff,op:'activate',password:rand(),code})).cookie
- const run=(c,op,p={},status)=>single(c,{op:'book'+op,...p},status)
+ const run=(c,op,p={},status)=>single(c,{op:'book'+op,round:0,...p},status)
  const direction=['탐색','적용','판단']
  await run(user,'Admin',{},403)
  await run(user,'Load',{id:'supervisor'},403)
@@ -74,6 +74,7 @@ global.fetch=async(url,opt)=>{
  }
  await run(owner,'Define',{direction})
  await run(owner,'Publish',{},409)
+ await run(owner,'Reset',{confirm:'초기화',published:0},409)
  await run(user,'Analyze',{step:0},403)
  for(let step=0;step<4;step++)await run(owner,'Analyze',{step})
  await run(owner,'Analyze',{step:3},409)
@@ -82,6 +83,28 @@ global.fetch=async(url,opt)=>{
  const result=await run(user,'Load')
  assert.equal(result.final.grade.band,'S')
  assert(result.final.guide.D.action&&!result.rows)
+ const snap=await run(owner,'Admin')
+ const reset={confirm:'초기화',published:snap.book.published}
+ await run(user,'Reset',reset,403)
+ await run(owner,'Reset',{...reset,published:0},409)
+ await run(owner,'Reset',{...reset,confirm:''},409)
+ await run(owner,'Reset',reset)
+ await run(owner,'Reset',reset,409)
+ const next=await run(owner,'Admin')
+ assert.equal(next.round,1)
+ assert(!next.book)
+ const after=await run(user,'Load')
+ assert(!after.final&&!after.locked&&!after.published)
+ assert.deepEqual(after.profile,result.profile)
+ assert.deepEqual(after.runs,result.runs)
+ await run(owner,'Define',{direction},409)
+ await run(owner,'Define',{round:1,direction})
+ await run(owner,'Analyze',{step:0},409)
+ for(let step=0;step<4;step++)await run(owner,'Analyze',{round:1,step})
+ await run(owner,'Publish',{},409)
+ await run(owner,'Reset',{round:1,confirm:'초기화',published:0})
+ assert((await single(owner,{op:'add',name:'신규',email:'new@from.co.kr'})).activation)
+ await run(owner,'Define',{round:2,direction},409)
  assert.equal(blobs.size,3)
  for(const {buf} of blobs.values())assert(!buf.includes('대화 기록'))
  const {distance}=require('./lib/book')

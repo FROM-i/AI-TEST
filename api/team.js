@@ -1,5 +1,5 @@
 const handle=require('../lib/team')
-const operations=new Set(['activate','login','logout','add','reset','toggle','bookLoad','bookStart','bookTurn','bookResume','bookProfile','bookAdmin','bookDefine','bookAnalyze','bookPublish'])
+const operations=new Set(['activate','login','logout','add','reset','toggle','bookLoad','bookStart','bookTurn','bookResume','bookProfile','bookAdmin','bookDefine','bookAnalyze','bookPublish','bookReset'])
 module.exports=async(req,res)=>{
  if(!operations.has(req.body?.op)){
    res.setHeader('Cache-Control','private, no-store')
